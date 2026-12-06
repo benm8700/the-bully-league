@@ -122,6 +122,37 @@ class AuthService {
     return user;
   }
 
+  /// Links a verified phone to the SIGNED-IN account (older accounts made
+  /// before sign-up required a phone, e.g. the founder's - 2026-12-06).
+  /// Call [sendPhoneCode] first. Throws `credential-already-in-use` when
+  /// the number is on another account.
+  Future<void> linkPhoneToCurrentUser({String? smsCode}) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(code: 'no-user', message: 'Sign in first.');
+    }
+    final phoneCred =
+        _autoPhoneCred ??
+        (_phoneVerificationId != null && smsCode != null
+            ? PhoneAuthProvider.credential(
+                verificationId: _phoneVerificationId!,
+                smsCode: smsCode,
+              )
+            : null);
+    if (phoneCred == null) {
+      throw FirebaseAuthException(
+        code: 'missing-code',
+        message: 'Enter the code we texted you.',
+      );
+    }
+    await user.linkWithCredential(phoneCred);
+    await user.reload();
+    // Fresh token so the server sees the new phone_number claim.
+    await _auth.currentUser?.getIdToken(true);
+    _phoneVerificationId = null;
+    _autoPhoneCred = null;
+  }
+
   Future<User?> signIn({
     required String email,
     required String password,

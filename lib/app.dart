@@ -206,6 +206,25 @@ class _AccountStatusGateState extends State<_AccountStatusGate> {
   // the app (found live, 2026-11-08). Once per account, like _appliedSkin.
   bool _pushRegistered = false;
 
+  /// Files this account's verified number privately (see _registerPushOnce).
+  /// Refreshes the login token FIRST: after the app sat closed for days the
+  /// call went out with an expired token and was rejected (2026-11-30), so
+  /// the number never got filed. One retry with a forced refresh.
+  Future<void> _syncPhoneIndex() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final fn = FirebaseFunctions.instance.httpsCallable('finalizePhoneSignup');
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await user.getIdToken(attempt > 0);
+        await fn.call<Map<String, dynamic>>();
+        return;
+      } catch (_) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }
+  }
+
   void _registerPushOnce() {
     if (_pushRegistered) return;
     _pushRegistered = true;
@@ -213,12 +232,7 @@ class _AccountStatusGateState extends State<_AccountStatusGate> {
     // number privately and indexes it for "friends from contacts", and
     // attaches any invite waiting for that number (2026-11-19). Idempotent
     // and best-effort; older accounts migrate themselves this way.
-    unawaited(
-      FirebaseFunctions.instance
-          .httpsCallable('finalizePhoneSignup')
-          .call<Map<String, dynamic>>()
-          .then((_) {}, onError: (_) {}),
-    );
+    unawaited(_syncPhoneIndex());
     // Fire-and-forget on purpose: it's entirely best-effort (see
     // PushNotificationService), and nothing should wait on a notification
     // permission prompt resolving.
