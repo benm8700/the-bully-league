@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/placement.dart';
+
 import '../directory/player_search_screen.dart';
 
 import '../../core/emoji_ratings.dart';
@@ -62,6 +64,8 @@ class LeaderboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final skillQuery = FirebaseFirestore.instance
         .collection('users')
+        // Only players placed on the ladder (2026-12-06).
+        .where('placed', isEqualTo: true)
         .orderBy('rating', descending: true)
         // 100 rather than 50: the board is the app's one public
         // scoreboard, and a longer list is what makes a position
@@ -798,7 +802,7 @@ class _YourPositionState extends State<_YourPosition> {
       final doc = await db.collection('users').doc(uid).get();
       final data = doc.data();
       final rating = data?['rating'] as num?;
-      if (data == null || rating == null) {
+      if (data == null || rating == null || !isPlaced(data)) {
         // No rating means they have never been placed - said nothing about
         // rather than invented a skill position for someone who has not
         // played. (Signup does write a starting rating, so this is only
@@ -808,6 +812,7 @@ class _YourPositionState extends State<_YourPosition> {
       }
       final ahead = await db
           .collection('users')
+          .where('placed', isEqualTo: true)
           .where('rating', isGreaterThan: rating)
           .count()
           .get();

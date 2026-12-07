@@ -374,6 +374,9 @@ async function finalizeMatch(matchId, {force = false} = {}) {
         losses: p1Losses,
         rankedMatchesPlayed: p1Matches,
         careerRankedMatches: p1Career,
+        // On the skill ladder from now on: Home, profiles and the Ranks
+        // board only rank placed players (2026-12-06). Never reset.
+        placed: true,
       });
     }
     if (!p2Gone) {
@@ -387,6 +390,9 @@ async function finalizeMatch(matchId, {force = false} = {}) {
         losses: p2Losses,
         rankedMatchesPlayed: p2Matches,
         careerRankedMatches: p2Career,
+        // On the skill ladder from now on: Home, profiles and the Ranks
+        // board only rank placed players (2026-12-06). Never reset.
+        placed: true,
       });
     }
     // RECORDED HERE, INSIDE THE SAME TRANSACTION, and this is the only

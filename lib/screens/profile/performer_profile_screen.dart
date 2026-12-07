@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/placement.dart';
+
 import '../../core/services/follows_service.dart';
 import '../../core/social_links.dart';
 import '../../theme/house_theme.dart';
@@ -239,7 +241,11 @@ class PerformerProfileScreen extends StatelessWidget {
                             color: Colors.white12,
                           ),
                           Expanded(
-                            child: _GlobalRank(rating: user?['rating'] as num?),
+                            child: _GlobalRank(
+                              rating: isPlaced(user)
+                                  ? (user?['rating'] as num?)
+                                  : null,
+                            ),
                           ),
                         ],
                       ),
@@ -433,6 +439,7 @@ class _GlobalRankState extends State<_GlobalRank> {
       try {
         final ahead = await FirebaseFirestore.instance
             .collection('users')
+            .where('placed', isEqualTo: true)
             .where('rating', isGreaterThan: rating)
             .count()
             .get();

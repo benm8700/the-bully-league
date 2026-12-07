@@ -54,6 +54,9 @@ service cloud.firestore {
           // The judging (daily) and ranked (weekly) streaks - server-only.
           'voteStreak', 'rankedStreak',
           'tournamentWins', 'tournamentRunnerUps', 'pendingTournamentFinale',
+          // On the skill ladder (server sets it at the first settled
+          // ranked battle, 2026-12-06).
+          'placed',
           'editorsChoicePicks', 'mainStagePanelsServed', 'firstWinReward',
           // Written only by finalizePhoneSignup from the verified token claim,
           // never the client - a modified app must not assert a number it did
@@ -129,6 +132,9 @@ service cloud.firestore {
         // subscribers.
         request.resource.data.get('careerRankedMatches', null) ==
           resource.data.get('careerRankedMatches', null) &&
+        // Placed on the skill ladder - server-only (2026-12-06).
+        request.resource.data.get('placed', null) ==
+          resource.data.get('placed', null) &&
         // Monthly takedown allowance, for the same reason the skip counter
         // is protected: a client that could reset it would have unlimited
         // opt-outs, which is precisely what the published cap prevents.

@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/placement.dart';
+
 import '../../core/route_observer.dart';
 import '../../core/services/belt_service.dart';
 import '../../screens/profile/profile_screen.dart';
@@ -185,8 +187,11 @@ class _PlayerStatusCardState extends State<PlayerStatusCard> with RouteAware {
         final doc = await db.collection('users').doc(widget.uid).get();
         final rating = doc.data()?['rating'] as num?;
         if (rating == null) return; // Never placed - no position to show.
+        // No settled ranked battle yet: no position (2026-12-06).
+        if (!isPlaced(doc.data())) return;
         final ahead = await db
             .collection('users')
+            .where('placed', isEqualTo: true)
             .where('rating', isGreaterThan: rating)
             .count()
             .get();

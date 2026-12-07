@@ -96,86 +96,91 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Delete Account')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            size: 48,
-            color: Color(0xFFE05252),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Deleting your account is permanent',
-            style: Theme.of(context).textTheme.headlineSmall,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          _Section(
-            title: 'What gets deleted',
-            icon: Icons.delete_outline,
-            items: const [
-              'Your profile: username, bio, interests and anything else you wrote.',
-              'Your photos.',
-              'Your sign-in details, so you can no longer log in.',
-              'Your own footage from matches that were never published.',
-              'Any match you are currently queued for.',
-            ],
-          ),
-          const SizedBox(height: 20),
-          _Section(
-            title: 'What stays, and why',
-            icon: Icons.info_outline,
-            items: const [
-              'Highlight clips already posted publicly. You agreed to this when '
-                  'they were posted, and they have already been shared - deleting '
-                  'your account here does not remove a post from social media.',
-              'The record that your past matches happened, without your name on '
-                  'them. Your opponents\' records and rankings depend on those '
-                  'results, so removing them would change other people\'s history.',
-              'Votes you cast on other people\'s matches, which decided those '
-                  'results.',
-              'Any moderation reports involving your account.',
-            ],
-          ),
-          const SizedBox(height: 28),
-          Text(
-            'Type $_confirmWord to confirm',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _confirmController,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _canDelete ? _confirmThenDelete : null,
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFE05252),
+      // SafeArea: an explicit ListView padding drops the system inset, so
+      // the last line sat under Android's 3-button nav bar (2026-12-06).
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 48,
+              color: Color(0xFFE05252),
             ),
-            child: _busy
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Delete my account'),
-          ),
-          if (_error != null) ...[
             const SizedBox(height: 16),
-            Text(_error!, style: const TextStyle(color: Color(0xFFE05252))),
+            Text(
+              'Deleting your account is permanent',
+              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            _Section(
+              title: 'What gets deleted',
+              icon: Icons.delete_outline,
+              items: const [
+                'Your profile: username, bio, interests and anything else you wrote.',
+                'Your photos.',
+                'Your sign-in details, so you can no longer log in.',
+                'Your own footage from matches that were never published.',
+                'Any match you are currently queued for.',
+              ],
+            ),
+            const SizedBox(height: 20),
+            _Section(
+              title: 'What stays, and why',
+              icon: Icons.info_outline,
+              items: const [
+                'Highlight clips already posted publicly. You agreed to this when '
+                    'they were posted, and they have already been shared - deleting '
+                    'your account here does not remove a post from social media.',
+                'The record that your past matches happened, without your name on '
+                    'them. Your opponents\' records and rankings depend on those '
+                    'results, so removing them would change other people\'s history.',
+                'Votes you cast on other people\'s matches, which decided those '
+                    'results.',
+                'Any moderation reports involving your account.',
+              ],
+            ),
+            const SizedBox(height: 28),
+            Text(
+              'Type $_confirmWord to confirm',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _confirmController,
+              enabled: !_busy,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _canDelete ? _confirmThenDelete : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE05252),
+              ),
+              child: _busy
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Delete my account'),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(_error!, style: const TextStyle(color: Color(0xFFE05252))),
+            ],
+            const SizedBox(height: 24),
+            Text(
+              'If you only want to take a break, you can simply sign out instead.',
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
           ],
-          const SizedBox(height: 24),
-          Text(
-            'If you only want to take a break, you can simply sign out instead.',
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
-        ],
+        ),
       ),
     );
   }
