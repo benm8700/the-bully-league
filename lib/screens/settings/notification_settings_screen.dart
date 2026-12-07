@@ -41,15 +41,6 @@ class NotificationSettingsScreen extends StatelessWidget {
           'before it ends.',
     ),
     _Category(
-      key: 'vote_reminder',
-      icon: Icons.gavel_rounded,
-      accent: Color(0xFF2FE0A8),
-      title: 'Battles waiting for your vote',
-      description:
-          'Nudges to vote on open battles while their window '
-          'is still open.',
-    ),
-    _Category(
       key: 'tournament',
       icon: Icons.emoji_events_rounded,
       accent: Color(0xFFF8C73B),
@@ -80,22 +71,6 @@ class NotificationSettingsScreen extends StatelessWidget {
       accent: Color(0xFF3D7BFF),
       title: 'Rank changes',
       description: 'When you move up or down a rank.',
-    ),
-    _Category(
-      key: 'weekly_recap',
-      icon: Icons.calendar_month_rounded,
-      accent: Color(0xFF3D7BFF),
-      title: 'Weekly recap',
-      description: 'A Sunday summary of what you did this week.',
-    ),
-    _Category(
-      key: 'daily_reward',
-      icon: Icons.redeem_rounded,
-      accent: Color(0xFFF8C73B),
-      title: 'Daily reward',
-      description:
-          'An evening nudge if you have not claimed your free daily '
-          'reward before the day resets.',
     ),
   ];
 

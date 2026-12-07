@@ -51,9 +51,16 @@ it quotes can't drift out of sync. Tick items off as they're settled.
       links to the website, so each invite is also a beta invite. At App
       Store launch set `NEXT_PUBLIC_APP_STORE_URL` in Vercel; it wins.
 - [ ] **Delete test accounts before App Store submission**: JudgeTestA/B/C,
-      timmy, InviteTest1 (made 2026-11-19 with Firebase test number
-      +1 650 555 1235 for the invite test) and any other test logins.
-      NEVER the friend tester (uid npX3HjNEwPWDBzGSzkiiOyGlxJJ2).
+      timmy, and any other test logins. (InviteTest1 DELETED 2026-12-06
+      through the app's own Delete my account - the device test of account
+      deletion; auth, profile, private phone, phone index and username claim
+      all confirmed gone, its vote kept as the screen promises.)
+      NEVER the friend tester (uid npX3HjNEwPWDBzGSzkiiOyGlxJJ2), and NEVER
+      BigDog (x4LzZgbbU3a3Odo1xQbz6s24Ied2) - a REAL friend who joined from
+      a text invite on 2026-12-06.
+- [ ] **Apple reviewer login**: test number +1 650 555 1235 is free again
+      (InviteTest1 is gone). Make sure the App Review account still signs in
+      with it before submitting.
 - [ ] **Real legal review** of the Terms/Privacy page. It is live at
       `/legal` and marked on the page itself as a non-lawyer-reviewed
       placeholder. It is accurate to the product, which is a different

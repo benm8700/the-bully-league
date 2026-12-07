@@ -41,10 +41,21 @@ function normalizeE164(raw) {
   return null;
 }
 
-/** Attached challenges get a generous window: the person just installed and
- * may finish onboarding (intro video etc.) before they battle, so the hour a
- * live challenge gets would be gone before they could use it. */
-const ATTACHED_CHALLENGE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Attached challenges get a longer window than the hour a live challenge
+ * gets: the person just installed and may finish setting up first. 24 hours
+ * (was 7 days until 2026-12-06 - developer: a challenge should not sit on
+ * someone's account for a week). */
+const ATTACHED_CHALLENGE_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** A text invite only turns into a challenge if the friend signs up within
+ * this long. Older invites are marked "expired" instead, so someone who
+ * joins months later is not handed a stale battle (2026-12-06). */
+const PHONE_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function phoneInviteExpired(invite, nowMs) {
+  const created = Number(invite?.createdAtMs) || 0;
+  return created > 0 && nowMs - created > PHONE_INVITE_TTL_MS;
+}
 
 async function finalizePhoneSignup(auth) {
   if (!auth) throw new HttpsError("unauthenticated", "Must be signed in.");
@@ -83,6 +94,11 @@ async function finalizePhoneSignup(auth) {
         await doc.ref.update({status: "void", resolvedAtMs: nowMs}).catch(() => {});
         continue;
       }
+      if (phoneInviteExpired(pc, nowMs)) {
+        // eslint-disable-next-line no-await-in-loop
+        await doc.ref.update({status: "expired", resolvedAtMs: nowMs}).catch(() => {});
+        continue;
+      }
       const chRef = db.collection("challenges").doc();
       // One transaction per invite: claim the pending record and mint the real
       // challenge together, so a double finalize can't attach the same one twice.
@@ -115,4 +131,5 @@ async function finalizePhoneSignup(auth) {
   return {recorded: true, phone, attached};
 }
 
-module.exports = {finalizePhoneSignup, normalizeE164, ATTACHED_CHALLENGE_TTL_MS};
+module.exports = {finalizePhoneSignup, normalizeE164, ATTACHED_CHALLENGE_TTL_MS,
+  PHONE_INVITE_TTL_MS, phoneInviteExpired};

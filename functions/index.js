@@ -662,22 +662,10 @@ exports.sendEventWindowPush = onSchedule("every 5 minutes", async () => {
   }
 });
 
-/**
- * The daily-reward "last call" reminder: once a Pacific day, in the evening,
- * to people who have not claimed today's Free Rewards login reward. Polls (the
- * evening hour is a code constant, but polling keeps it a single once-a-day
- * fire with a marker rather than a fragile exact cron) - see
- * dailyRewardReminder.js.
- */
-exports.dailyRewardReminder = onSchedule("every 30 minutes", async () => {
-  const {sendDailyRewardReminder} = require("./dailyRewardReminder");
-  try {
-    const result = await sendDailyRewardReminder();
-    if (!result.skipped) console.log("dailyRewardReminder:", JSON.stringify(result));
-  } catch (err) {
-    console.error("dailyRewardReminder failed:", err);
-  }
-});
+// dailyRewardReminder REMOVED 2026-12-06 (developer: reward pushes are noise
+// that will annoy people; pushes are for the important stuff only - being
+// challenged, Happy Hour, tournaments, someone you follow going live).
+// dailyRewardReminder.js is kept, unscheduled, in case it is ever wanted back.
 
 /**
  * The morning clip reminder: once each morning (Pacific), nudge admins to post
@@ -747,17 +735,8 @@ exports.volunteerToJudge = onCall((request) => {
   return volunteerToJudge(request.auth, request.data);
 });
 
-exports.voteReminders = onSchedule("every 120 minutes", async () => {
-  const {sweepVoteReminders} = require("./voteReminder");
-  try {
-    const result = await sweepVoteReminders();
-    // Logged even when it sends nothing, so a scheduled job that quietly
-    // never fires is distinguishable from one deciding not to.
-    console.log("voteReminders:", JSON.stringify(result));
-  } catch (err) {
-    console.error("voteReminders failed:", err);
-  }
-});
+// voteReminders REMOVED 2026-12-06 (developer: pushes only for the
+// important stuff). The module is kept, unscheduled.
 
 /**
  * GOAT throne watch - warns a GOAT when a rising challenger is closing on
@@ -1633,17 +1612,8 @@ exports.watchJudgesTable = onCall({secrets: [agoraAppCertificate]},
  * marker is keyed by Pacific week, so repeated firing inside the window
  * is harmless and a missed hour is recoverable.
  */
-exports.weeklyRecap = onSchedule("every 60 minutes", async () => {
-  const {sweepWeeklyRecap} = require("./weeklyRecap");
-  try {
-    const result = await sweepWeeklyRecap();
-    if (!result.skipped) {
-      console.log("weeklyRecap:", JSON.stringify(result));
-    }
-  } catch (err) {
-    console.error("weeklyRecap failed:", err);
-  }
-});
+// weeklyRecap REMOVED 2026-12-06 (developer: pushes only for the
+// important stuff). The module is kept, unscheduled.
 
 /**
  * Closes a season: archives the standings, then pulls every rating

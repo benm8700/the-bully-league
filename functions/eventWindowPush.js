@@ -125,7 +125,10 @@ async function sendEventWindowPush(now = new Date()) {
   // someone muting the app permanently.
   await stateRef.set({
     dayKey,
-    sentKinds: FieldValue.arrayUnion(kind),
+    // Written absolutely, not arrayUnion: a merge would keep YESTERDAY's
+    // kinds under today's dayKey, so "last_call" sent yesterday silently
+    // blocked today's last call (found 2026-12-06).
+    sentKinds: [...sentKinds, kind],
     lastAttemptAt: FieldValue.serverTimestamp(),
   }, {merge: true});
 

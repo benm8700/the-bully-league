@@ -15,6 +15,7 @@ import '../../widgets/turnstile_challenge.dart';
 import '../tournament/live_viewer_screen.dart';
 import 'feed_page.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../theme/app_theme.dart';
 
 /// The Judge tab: one vertical feed of battles.
 ///
@@ -555,10 +556,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
               child: Align(
                 alignment: Alignment.topLeft,
                 child: Padding(
-                  // Under the battle-type chip, beside the back button - on
-                  // the LEFT, clear of the clip's top-right logo and the
-                  // button rail.
-                  padding: EdgeInsets.fromLTRB(showBack ? 64 : 12, 46, 12, 0),
+                  // Full width, under the back button: a live battle is the
+                  // most exciting thing on this screen, so it gets real room.
+                  padding: EdgeInsets.fromLTRB(12, showBack ? 72 : 12, 12, 0),
                   child: _liveNowBanner(context),
                 ),
               ),
@@ -579,62 +579,21 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
   }
 
   Widget _liveNowBanner(BuildContext context) {
-    final n = _liveNow.length;
-    // A slim neon pill (2026-11-15, developer: the old full-width red bar
-    // didn't match the app and covered the clip). Pink edge + glow like the
-    // Home alert strips; floats over the clip, so the video keeps its size.
-    const pink = Color(0xFFFF2E7E);
-    return Semantics(
-      button: true,
-      label: n == 1 ? 'A battle is live. Watch it.' : '$n battles are live.',
-      child: GestureDetector(
-        onTap: _openLiveSheet,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
-          decoration: BoxDecoration(
-            color: const Color(0xF2140D1C),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: pink, width: 1.5),
-            boxShadow: [
-              BoxShadow(color: pink.withValues(alpha: 0.6), blurRadius: 14),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: pink,
-                  shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: pink, blurRadius: 8)],
+    // A real LIVE card (2026-12-06, developer: the old 11px "1 LIVE" pill
+    // "looked like a side product rather than a cool thing to do"). Big
+    // pulsing dot, LIVE NOW in the display font, the matchup, and a WATCH
+    // pill. One battle live = straight into it; several = the sheet.
+    final single = _liveNow.length == 1 ? _liveNow.first : null;
+    return _LiveNowCard(
+      count: _liveNow.length,
+      matchup: single == null ? null : '${single.p1} vs ${single.p2}',
+      onTap: single == null
+          ? _openLiveSheet
+          : () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => LiveViewerScreen(matchId: single.matchId),
                 ),
               ),
-              const SizedBox(width: 7),
-              Text(
-                '$n LIVE',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(width: 7),
-              const Text(
-                'WATCH \u203A',
-                style: TextStyle(
-                  color: Color(0xFFFF6FA5),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -763,6 +722,171 @@ class _IntroLine extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(child: Text(text)),
         ],
+      ),
+    );
+  }
+}
+
+
+/// The "a battle is live right now" card on top of the Judge feed.
+class _LiveNowCard extends StatefulWidget {
+  const _LiveNowCard({
+    required this.count,
+    required this.matchup,
+    required this.onTap,
+  });
+
+  final int count;
+  final String? matchup;
+  final VoidCallback onTap;
+
+  @override
+  State<_LiveNowCard> createState() => _LiveNowCardState();
+}
+
+class _LiveNowCardState extends State<_LiveNowCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  static const _pink = Color(0xFFFF2E7E);
+  static const _red = Color(0xFFFF3B3B);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final title = widget.count == 1 ? 'LIVE NOW' : '${widget.count} LIVE NOW';
+    final sub = widget.matchup ?? 'Pick a battle to watch';
+    return Semantics(
+      button: true,
+      label: widget.count == 1
+          ? 'A battle is live: $sub. Watch it.'
+          : '${widget.count} battles are live.',
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, child) {
+            final t = Curves.easeInOut.transform(_pulse.value);
+            return Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xF2240A1C), Color(0xF2140D1C)],
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _pink, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: _pink.withValues(alpha: 0.35 + 0.35 * t),
+                    blurRadius: 14 + 12 * t,
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  // Pulsing "on air" dot.
+                  SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: Center(
+                      child: Container(
+                        width: 14 + 6 * t,
+                        height: 14 + 6 * t,
+                        decoration: BoxDecoration(
+                          color: _red,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: _red.withValues(alpha: 0.9),
+                              blurRadius: 8 + 10 * t,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontFamily: p.display,
+                            color: Colors.white,
+                            fontSize: 22,
+                            height: 1.0,
+                            letterSpacing: 1.5,
+                            fontVariations: [
+                              const FontVariation('wght', 800),
+                              FontVariation('wdth', p.displayWidth),
+                            ],
+                            shadows: [
+                              Shadow(
+                                color: _pink.withValues(alpha: 0.7),
+                                blurRadius: 12,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFF2E7E), Color(0xFFB64DFF)],
+                      ),
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _pink.withValues(alpha: 0.6),
+                          blurRadius: 10,
+                        ),
+                      ],
+                    ),
+                    child: const Text(
+                      'WATCH',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
