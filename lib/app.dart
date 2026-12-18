@@ -228,6 +228,9 @@ class _AccountStatusGateState extends State<_AccountStatusGate> {
   void _registerPushOnce() {
     if (_pushRegistered) return;
     _pushRegistered = true;
+    // Home's pop-ups (the friend challenge above all) wait for this flow,
+    // so they never stack on the explainer or the OS prompt.
+    PushNotificationService.beginPermissionFlow();
     // Once per account load: the server files this account's verified phone
     // number privately and indexes it for "friends from contacts", and
     // attaches any invite waiting for that number (2026-11-19). Idempotent
@@ -237,7 +240,10 @@ class _AccountStatusGateState extends State<_AccountStatusGate> {
     // PushNotificationService), and nothing should wait on a notification
     // permission prompt resolving.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      if (!mounted) {
+        PushNotificationService.markPermissionSettled();
+        return;
+      }
       final push = context.read<PushNotificationService>();
       // Explain first, then let the OS ask (beta tester, 2026-11-09). Only
       // when the OS WOULD prompt - an answered prompt never shows again, so
@@ -269,7 +275,11 @@ class _AccountStatusGateState extends State<_AccountStatusGate> {
         );
         // "Not now" leaves the OS prompt unused, so it can be offered again
         // next launch instead of being burned on a no.
-        if (yes == true) unawaited(push.register());
+        if (yes == true) {
+          unawaited(push.register());
+        } else {
+          PushNotificationService.markPermissionSettled();
+        }
       } else {
         unawaited(push.register());
       }

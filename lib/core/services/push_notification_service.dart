@@ -36,6 +36,33 @@ class PushNotificationService {
   StreamSubscription<String>? _tokenRefreshSub;
   String? _registeredToken;
 
+  // ---------------------------------------------------------------------
+  // PERMISSION GATE FOR HOME POP-UPS (2026-12-17). Someone who signs up
+  // from a friend's invite lands on Home with a challenge waiting, and the
+  // challenge pop-up was stacking on top of our "Turn on notifications?"
+  // explainer and then the iOS prompt. MainShell's pop-up queue now waits
+  // for [permissionSettled] first: completed once the explainer was
+  // answered "Not now", the OS prompt came back, or no prompt was needed.
+  // Static because the flow runs once per app process and MainShell has no
+  // other link to it.
+  // ---------------------------------------------------------------------
+  static Completer<void> _permissionSettled = Completer<void>();
+
+  /// Completes once the notification permission flow is over for this
+  /// account load (see the note above).
+  static Future<void> get permissionSettled => _permissionSettled.future;
+
+  /// Starts a fresh permission flow (a new account load), so the pop-ups
+  /// wait for it again.
+  static void beginPermissionFlow() {
+    if (_permissionSettled.isCompleted) _permissionSettled = Completer<void>();
+  }
+
+  /// The permission flow is over - pop-ups may show.
+  static void markPermissionSettled() {
+    if (!_permissionSettled.isCompleted) _permissionSettled.complete();
+  }
+
   /// Asks for notification permission and records this device's FCM token
   /// against the signed-in user.
   ///
@@ -62,7 +89,14 @@ class PushNotificationService {
     try {
       // On Android 13+ this drives the real POST_NOTIFICATIONS prompt;
       // on older Android it's a no-op that reports as granted.
-      final settings = await _messaging.requestPermission();
+      final NotificationSettings settings;
+      try {
+        settings = await _messaging.requestPermission();
+      } finally {
+        // The OS prompt (if any) is gone either way: let Home's pop-ups run
+        // without waiting on the APNs token below.
+        markPermissionSettled();
+      }
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
         debugPrint('Push notifications denied - match-found alerts disabled.');
         return;

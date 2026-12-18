@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// User-initiated account and data deletion (CCPA - see CLAUDE.md's
 /// Compliance / Account Management item, which makes this a V1 requirement
@@ -60,7 +61,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Could not delete your account: $e';
+        _error = friendlyError(
+          e,
+          fallback: "Couldn't delete your account. Try again.",
+        );
       });
     }
   }

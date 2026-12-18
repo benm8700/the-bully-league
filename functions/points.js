@@ -56,6 +56,11 @@ const DEFAULTS = {
    * comfortably above what an honest judge does in a sitting and well
    * below what a farmer would want. */
   votePointsPerDay: 10,
+  /** How many ranked/improv battles between the SAME two players pay in any
+   * rolling 24 hours (functions/battlePayout.js). Later ones still move
+   * rating but pay no points, quests or streak - two friends queueing
+   * together on a quiet night otherwise farm each other all evening. */
+  repeatPairPaidPerDay: 2,
   /** What a day pass costs. 300 as of 2026-08-26 (was 500).
    *
    * THE POINT OF THIS SINK, and why it beats the clip: a clip is
@@ -122,6 +127,7 @@ const LIMITS = {
   // what the cap is for - it exists to bound a farm, not to switch off
   // the incentive that gets matches judged in the first place.
   votePointsPerDay: {min: 1, max: 1000},
+  repeatPairPaidPerDay: {min: 1, max: 100},
   dayPassPrice: {min: 1, max: 100000},
   emojiScrubPrice: {min: 1, max: 100000},
   emojiScrubMaxPerDay: {min: 1, max: 100000},

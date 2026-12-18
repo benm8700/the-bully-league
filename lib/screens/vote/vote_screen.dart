@@ -9,6 +9,7 @@ import '../../widgets/live_tally.dart';
 import '../../widgets/match_clip_player.dart';
 import '../../widgets/turnstile_challenge.dart';
 import '../moderation/report_screen.dart';
+import '../../core/friendly_error.dart';
 
 /// Community voting (Build Order step 5). CAPTCHA gate, 24h window,
 /// one-vote-per-account and account-age vote-weight are all enforced
@@ -100,7 +101,12 @@ class _VoteScreenState extends State<VoteScreen> {
       setState(() => _justVoted = true);
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = 'Vote failed: ${e.message ?? e.code}');
+      setState(
+        () => _errorMessage = friendlyError(
+          e,
+          fallback: "Your vote didn't go through. Try again.",
+        ),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../../core/friendly_error.dart';
 
 /// Finding another player by name.
 ///
@@ -104,7 +105,10 @@ class _PlayerSearchScreenState extends State<PlayerSearchScreen> {
       setState(() {
         _searching = false;
         _results = const [];
-        _message = e.message ?? 'Search is unavailable right now.';
+        _message = friendlyError(
+          e,
+          fallback: 'Search is unavailable right now.',
+        );
       });
     } catch (_) {
       if (!mounted) return;
@@ -139,7 +143,10 @@ class _PlayerSearchScreenState extends State<PlayerSearchScreen> {
       // PURPOSE - saying otherwise here would leak exactly what blocking
       // is silent in order to hide.
       setState(
-        () => _challengeState[username] = e.message ?? 'Could not send that.',
+        () => _challengeState[username] = friendlyError(
+          e,
+          fallback: 'Could not send that.',
+        ),
       );
     }
   }

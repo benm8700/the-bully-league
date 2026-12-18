@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart'
+    show openAppSettings;
+import 'package:provider/provider.dart';
 
 import '../../widgets/neon_action_button.dart';
 import '../../core/friendly_error.dart';
@@ -9,6 +13,7 @@ import '../../core/friendly_error.dart';
 import '../../core/services/event_window.dart';
 import '../../core/services/matchmaking_service.dart';
 import '../../core/services/presence.dart';
+import '../../core/services/push_notification_service.dart';
 import '../practice/solo_practice_screen.dart';
 import 'bio_reveal_screen.dart';
 import 'improv_match_screen.dart';
@@ -30,7 +35,8 @@ class MatchmakingScreen extends StatefulWidget {
   State<MatchmakingScreen> createState() => _MatchmakingScreenState();
 }
 
-class _MatchmakingScreenState extends State<MatchmakingScreen> {
+class _MatchmakingScreenState extends State<MatchmakingScreen>
+    with WidgetsBindingObserver {
   static const _quietHintAfterSeconds = 25;
 
   final _cancel = Completer<void>();
@@ -41,9 +47,69 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
   String? _error;
   bool _leaving = false;
 
+  // PUSH REACHABILITY (2026-12-17). Past 90s the screen used to promise
+  // "we will let you know - you can close the app" to everyone, but the
+  // server only keeps a long wait as a standing challenge when it can push
+  // the player (standingChallenge.js canNotify); anyone else is dropped
+  // once the app stops polling. So the promise is made only when the OS
+  // allows notifications AND the server has a token for this entry.
+  AuthorizationStatus? _osPush;
+
+  bool get _pushable {
+    final os = _osPush;
+    final osOk = os == AuthorizationStatus.authorized ||
+        os == AuthorizationStatus.provisional;
+    return osOk && (_progress?.canNotify ?? true);
+  }
+
+  Future<void> _checkPush() async {
+    try {
+      final s = await FirebaseMessaging.instance.getNotificationSettings();
+      if (!mounted) return;
+      setState(() => _osPush = s.authorizationStatus);
+    } catch (_) {
+      // Unknown = not promised; the "keep the app open" copy is the safe one.
+    }
+  }
+
+  /// Back from Settings (or the OS prompt): if notifications are now on,
+  /// save this device's token so the server's next poll can mark the entry
+  /// as wakeable (matchmaking.js refreshCanNotify).
+  Future<void> _recheckAndRegister() async {
+    await _checkPush();
+    if (!mounted) return;
+    if (_osPush == AuthorizationStatus.authorized ||
+        _osPush == AuthorizationStatus.provisional) {
+      await context.read<PushNotificationService>().register();
+    }
+  }
+
+  Future<void> _turnOnNotifications() async {
+    final os = _osPush;
+    if (os == AuthorizationStatus.notDetermined ||
+        os == AuthorizationStatus.authorized ||
+        os == AuthorizationStatus.provisional) {
+      // Never asked (they tapped "Not now" on the explainer): the OS prompt
+      // can still be shown in-app. Already allowed but no token on file:
+      // registering saves it, and the next poll picks it up.
+      await context.read<PushNotificationService>().register();
+      await _checkPush();
+    } else {
+      // Already answered "Don't Allow" - only Settings can change it.
+      await openAppSettings();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _recheckAndRegister();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkPush();
     _search();
   }
 
@@ -100,14 +166,18 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     // which would delete the very thing that makes off-peak queueing work.
     // Below that threshold there is no challenge yet, so leaving really
     // does mean giving up, and the queue entry should go with it.
+    // Only a player the server can push ever becomes standing; anyone
+    // else leaving really is giving up, so their entry goes with them
+    // rather than lingering as an unanswerable "waiting" one.
     final becameStanding =
-        (_progress?.waited ?? Duration.zero) >= _standingAfter;
+        (_progress?.waited ?? Duration.zero) >= _standingAfter && _pushable;
     if (becameStanding && !_standDown.isCompleted) {
       _standDown.complete();
     }
     // findMatch's own finally block leaves the queue when this completes -
     // important on a back-gesture exit, which doesn't go through _onCancel.
     if (!_cancel.isCompleted) _cancel.complete();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -155,7 +225,9 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
   Widget _buildSearchingUi() {
     final waited = _progress?.waited ?? Duration.zero;
     final band = _progress?.tierBand ?? 0;
-    if (waited >= _standingAfter) return _buildStandingUi();
+    if (waited >= _standingAfter) {
+      return _pushable ? _buildStandingUi() : _buildKeepOpenUi();
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -280,6 +352,43 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
         TextButton(
           onPressed: _leaving ? null : _onCancel,
           child: const Text('Cancel my challenge'),
+        ),
+      ],
+    );
+  }
+
+  /// Past 90s for someone the server cannot push: their wait does NOT become
+  /// a standing challenge (nothing could wake them when it is taken up), so
+  /// it only lasts while the app is open. Say so, and offer the fix.
+  Widget _buildKeepOpenUi() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CircularProgressIndicator(),
+        const SizedBox(height: 28),
+        Text(
+          'Still looking...',
+          style: Theme.of(context).textTheme.titleLarge,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          "Nobody is around right now. Keep the app open - you'll need "
+          'notifications on to be pinged when someone takes up your '
+          'challenge.',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 32),
+        NeonActionButton(
+          label: 'Turn on notifications',
+          icon: Icons.notifications_active_rounded,
+          compact: true,
+          onPressed: _leaving ? null : _turnOnNotifications,
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _leaving ? null : _onCancel,
+          child: const Text('Cancel'),
         ),
       ],
     );

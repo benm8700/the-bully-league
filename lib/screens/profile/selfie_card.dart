@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/services/visual_moderation_service.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// The outcome of a selfie capture attempt.
 typedef SelfieResult = ({bool ok, bool cancelled, String? reason});
@@ -118,7 +119,14 @@ class SelfieCard extends StatefulWidget {
       }
       return (ok: true, cancelled: false, reason: null);
     } catch (e) {
-      return (ok: false, cancelled: false, reason: 'Could not save selfie: $e');
+      return (
+        ok: false,
+        cancelled: false,
+        reason: friendlyError(
+          e,
+          fallback: "Couldn't save your selfie. Try again.",
+        ),
+      );
     }
   }
 
@@ -175,7 +183,10 @@ class _SelfieCardState extends State<SelfieCard> {
       result = (
         ok: false,
         cancelled: false,
-        reason: 'Could not take selfie: $e',
+        reason: friendlyError(
+          e,
+          fallback: "Couldn't take your selfie. Try again.",
+        ),
       );
     }
     if (!mounted) return;

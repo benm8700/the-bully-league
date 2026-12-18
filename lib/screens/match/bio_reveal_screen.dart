@@ -14,6 +14,7 @@ import 'match_screen.dart';
 import 'matchmaking_screen.dart';
 import '../../widgets/neon_dialog.dart';
 import '../../widgets/report_block_menu.dart';
+import '../../core/friendly_error.dart';
 
 /// Pre-match bio reveal (CLAUDE.md's "Pre-match bio reveal" decision).
 ///
@@ -387,7 +388,7 @@ class _BioRevealScreenState extends State<BioRevealScreen> {
           content: Text(
             exhausted
                 ? "You've used all of today's skips."
-                : "Couldn't skip this match: $e",
+                : friendlyError(e, fallback: "Couldn't skip this match."),
           ),
         ),
       );

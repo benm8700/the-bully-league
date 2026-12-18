@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import '../friendly_error.dart';
 
 /// Wraps Firebase Auth so screens never call the Firebase SDK directly —
 /// consistent with the "risky/replaceable dependency behind an interface"
@@ -65,8 +66,9 @@ class AuthService {
         _autoPhoneCred = cred;
         onAutoResolved();
       },
-      verificationFailed: (e) =>
-          onError(e.message ?? 'Could not send a code to that number.'),
+      verificationFailed: (e) => onError(
+        friendlyError(e, fallback: 'Could not send a code to that number.'),
+      ),
       codeSent: (verificationId, _) {
         _phoneVerificationId = verificationId;
         onCodeSent();

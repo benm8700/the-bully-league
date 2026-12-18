@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/contact_hash.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/friendly_error.dart';
 
 /// Privacy controls (2026-11-19). Whether people who already have your
 /// number can find you through "Friends from contacts" (on by default,
@@ -114,7 +115,7 @@ class _PhoneSectionState extends State<_PhoneSection> {
         case 'too-many-requests':
           return 'Too many tries. Wait a bit and try again.';
       }
-      return e.message ?? 'Something went wrong.';
+      return friendlyError(e, fallback: 'Something went wrong. Try again.');
     }
     return 'Something went wrong.';
   }

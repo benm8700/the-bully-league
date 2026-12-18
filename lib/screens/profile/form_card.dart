@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// Naming whoever invited you.
 ///
@@ -84,7 +85,7 @@ class _ReferrerFieldState extends State<ReferrerField> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _message = e.message ?? "Couldn't save that.";
+        _message = friendlyError(e, fallback: "Couldn't save that.");
       });
     }
   }
@@ -334,7 +335,9 @@ class _UsernameCardState extends State<UsernameCard> {
       // knows whether this was taken, refused or too soon.
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message ?? 'Could not change that.')),
+          SnackBar(
+            content: Text(friendlyError(e, fallback: 'Could not change that.')),
+          ),
         );
       }
     } finally {

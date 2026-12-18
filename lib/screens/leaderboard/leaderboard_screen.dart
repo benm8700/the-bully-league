@@ -11,6 +11,7 @@ import '../../core/services/belt_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/empty_state.dart';
 import '../profile/performer_profile_screen.dart';
+import '../../core/friendly_error.dart';
 
 /// The Fame board's accent - the brand PINK (follow/social), so Fame reads as
 /// its own axis, distinct from the skill Ranks board.
@@ -224,7 +225,12 @@ class LeaderboardScreen extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
-            child: Text('Failed to load leaderboard: ${snapshot.error}'),
+            child: Text(
+              friendlyError(
+                snapshot.error!,
+                fallback: "Couldn't load the leaderboard. Try again.",
+              ),
+            ),
           );
         }
         if (!snapshot.hasData) {
@@ -459,7 +465,12 @@ class _EmojiList extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
-            child: Text('Failed to load leaderboard: ${snapshot.error}'),
+            child: Text(
+              friendlyError(
+                snapshot.error!,
+                fallback: "Couldn't load the leaderboard. Try again.",
+              ),
+            ),
           );
         }
         if (!snapshot.hasData) {

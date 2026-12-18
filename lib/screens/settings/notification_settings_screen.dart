@@ -21,15 +21,23 @@ class NotificationSettingsScreen extends StatelessWidget {
 
   /// Ordered most-useful first, so the one people actually want is the one
   /// they see before they start switching things off.
+  ///
+  /// EVERY PUSH THE SERVER SENDS MAPS TO EXACTLY ONE CARD HERE (2026-12-17),
+  /// via its `category` in functions/notifications.js `sendToUsers`. A switch
+  /// with no push behind it reads as broken, and a push with no switch can
+  /// only be silenced by blocking the whole app at the OS level. The
+  /// `tournament` key is in the server's CATEGORIES but nothing sends it (the
+  /// Main Stage sends `main_stage`), so it has no card.
   static const _categories = <_Category>[
     _Category(
       key: 'match_found',
       icon: Icons.bolt_rounded,
       accent: Color(0xFFFF2E7E),
-      title: 'Opponent found',
+      title: 'Your battles',
       description:
-          'When someone is matched with you. Turning this off means you '
-          'will only find out by opening the app.',
+          'An opponent is found, a friend challenges you or accepts, the '
+          'crowd\'s verdict, and when one of your battles goes public. '
+          'Turning this off means you will only find out by opening the app.',
     ),
     _Category(
       key: 'event_window',
@@ -41,20 +49,14 @@ class NotificationSettingsScreen extends StatelessWidget {
           'before it ends.',
     ),
     _Category(
-      key: 'tournament',
-      icon: Icons.emoji_events_rounded,
-      accent: Color(0xFFF8C73B),
-      title: 'Tournaments',
-      description: 'Bracket starts, your next round, and results.',
-    ),
-    _Category(
       key: 'main_stage',
       icon: Icons.theater_comedy_rounded,
       accent: Color(0xFFB45CFF),
       title: 'The Main Stage',
       description:
-          'Coming soon. When the show goes live, when your battle is up, '
-          'and when a battle needs your verdict.',
+          'When the show goes live, when your battle is up, and when a '
+          'battle needs your verdict.',
+      needsMainStage: true,
     ),
     _Category(
       key: 'followed_performer',
@@ -62,14 +64,56 @@ class NotificationSettingsScreen extends StatelessWidget {
       accent: Color(0xFFFF2E7E),
       title: 'Comedians you follow',
       description:
-          'When someone you follow is performing live.',
+          'When someone you follow posts a new clip or is battling live.',
+    ),
+    _Category(
+      key: 'clip_reminder',
+      icon: Icons.movie_creation_rounded,
+      accent: Color(0xFF3D7BFF),
+      title: 'Your clips',
+      description: 'When the clip of your battle is captioned and ready.',
     ),
     _Category(
       key: 'rank_change',
       icon: Icons.trending_up_rounded,
       accent: Color(0xFF3D7BFF),
       title: 'Rank changes',
-      description: 'When you move up or down a rank.',
+      description:
+          'When you move up or down a rank, or a GOAT spot is in play.',
+    ),
+    _Category(
+      key: 'prize_won',
+      icon: Icons.card_giftcard_rounded,
+      accent: Color(0xFFF8C73B),
+      title: 'Prizes',
+      description: 'When you win a prize or gift card.',
+    ),
+    // Built but NOT scheduled (removed from functions/index.js 2026-12-06,
+    // "pushes only for the important stuff"), so nothing is sent and the
+    // card stays hidden. Flip `live` to true if the schedule comes back.
+    _Category(
+      key: 'vote_reminder',
+      icon: Icons.how_to_vote_rounded,
+      accent: Color(0xFFB45CFF),
+      title: 'Judging reminders',
+      description: 'When there are battles waiting for your vote.',
+      live: false,
+    ),
+    _Category(
+      key: 'daily_reward',
+      icon: Icons.redeem_rounded,
+      accent: Color(0xFFF8C73B),
+      title: 'Daily reward',
+      description: 'A reminder before your daily reward resets.',
+      live: false,
+    ),
+    _Category(
+      key: 'weekly_recap',
+      icon: Icons.insights_rounded,
+      accent: Color(0xFF3D7BFF),
+      title: 'Weekly recap',
+      description: 'Your week in battles, once a week.',
+      live: false,
     ),
   ];
 
@@ -93,27 +137,42 @@ class NotificationSettingsScreen extends StatelessWidget {
               (snapshot.data?.data()?['notificationPrefs'] as Map?) ?? const {};
 
           final bottom = MediaQuery.of(context).viewPadding.bottom;
-          return ListView(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + bottom),
-            children: [
-              for (final category in _categories)
-                _PrefCard(
-                  category: category,
-                  on: prefs[category.key] != false,
-                  onChanged: (value) => userRef.set({
-                    'notificationPrefs': {category.key: value},
-                  }, SetOptions(merge: true)),
-                ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
-                child: Text(
-                  'Turning everything off here is better than blocking the '
-                  'app in your phone settings - if you do that, we can\'t '
-                  'turn anything back on for you.',
-                  style: TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-              ),
-            ],
+          // The Main Stage card only shows while config/tournament.enabled is
+          // on - while it's off nothing sends `main_stage`, so the switch
+          // would do nothing.
+          return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('config')
+                .doc('tournament')
+                .snapshots(),
+            builder: (context, cfgSnap) {
+              final mainStageOn = cfgSnap.data?.data()?['enabled'] == true;
+              final shown = _categories.where(
+                (c) => c.live && (!c.needsMainStage || mainStageOn),
+              );
+              return ListView(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + bottom),
+                children: [
+                  for (final category in shown)
+                    _PrefCard(
+                      category: category,
+                      on: prefs[category.key] != false,
+                      onChanged: (value) => userRef.set({
+                        'notificationPrefs': {category.key: value},
+                      }, SetOptions(merge: true)),
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+                    child: Text(
+                      'Turning everything off here is better than blocking the '
+                      'app in your phone settings - if you do that, we can\'t '
+                      'turn anything back on for you.',
+                      style: TextStyle(fontSize: 12, color: Colors.white54),
+                    ),
+                  ),
+                ],
+              );
+            },
           );
         },
       ),
@@ -128,8 +187,16 @@ class _Category {
     required this.description,
     required this.icon,
     required this.accent,
+    this.live = true,
+    this.needsMainStage = false,
   });
 
+  /// False = the push exists in functions/ but is not scheduled, so the card
+  /// is hidden rather than offering a switch that does nothing.
+  final bool live;
+
+  /// Shown only while config/tournament.enabled is on.
+  final bool needsMainStage;
   final String key;
   final IconData icon;
   final Color accent;

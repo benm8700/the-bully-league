@@ -21,6 +21,7 @@ import '../../widgets/framing_silhouette.dart';
 import '../tournament/main_stage_battle_screen.dart';
 import 'bio_reveal_screen.dart';
 import 'matchmaking_screen.dart';
+import '../../core/friendly_error.dart';
 
 /// Camera/mic check before a match (Build Order step 3).
 ///
@@ -253,7 +254,12 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
       return;
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Camera/mic setup failed: $e');
+      setState(
+        () => _error = friendlyError(
+          e,
+          fallback: "Couldn't start your camera and mic. Try again.",
+        ),
+      );
       return;
     }
     if (!mounted) return;
@@ -402,7 +408,10 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
           // The server's precondition message is written to be read ("that
           // battle has already been played", etc.); pass it through.
           _error = e.code == 'failed-precondition'
-              ? (e.message ?? "This battle isn't available right now.")
+              ? friendlyError(
+                  e,
+                  fallback: "This battle isn't available right now.",
+                )
               : "Couldn't start your battle — try again.";
         });
       } catch (_) {

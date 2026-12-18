@@ -66,30 +66,51 @@ function ballotLean(ballot, match) {
   return ballot.votedForPlayerId ?? null;
 }
 
+/**
+ * Whether a ballot still needs counting. The trigger is AT-LEAST-ONCE: a
+ * retried or duplicated delivery of the same creation event would otherwise
+ * bump voteCount and the live tally twice. The ballot is marked `tallied`
+ * in the same transaction that counts it. Pure.
+ */
+function needsTally(ballot) {
+  return !!ballot && ballot.tallied !== true;
+}
+
 exports.onVoteCast = onDocumentCreated("votes/{matchId}/ballots/{voterId}", async (event) => {
-  const {matchId} = event.params;
+  const {matchId, voterId} = event.params;
   const db = getFirestore();
-  const ballot = event.data?.data() ?? {};
 
   const matchRef = db.collection("matches").doc(matchId);
-  await matchRef.update({voteCount: FieldValue.increment(1)});
+  const ballotRef = db.collection("votes").doc(matchId)
+      .collection("ballots").doc(voterId);
+  const tallyRef = matchRef.collection("tally").doc("live");
 
-  const match = (await matchRef.get()).data();
-  if (!match) return;
+  await db.runTransaction(async (tx) => {
+    const [ballotSnap, matchSnap] =
+        await Promise.all([tx.get(ballotRef), tx.get(matchRef)]);
+    const ballot = ballotSnap.data();
+    if (!needsTally(ballot)) return;
+    const match = matchSnap.data();
+    if (!match) return;
 
-  // Raw per-player counts, not the account-age-weighted tally that
-  // actually decides the winner. Raw is what a viewer expects a
-  // scoreboard to mean; the weighting exists to blunt burner accounts and
-  // only rarely changes the outcome relative to the raw count.
-  const field = tallyFieldFor(ballotLean(ballot, match), match);
-  if (!field) return;
+    tx.update(matchRef, {voteCount: FieldValue.increment(1)});
+    tx.update(ballotRef, {tallied: true});
 
-  await matchRef.collection("tally").doc("live").set({
-    [field]: FieldValue.increment(1),
-    total: FieldValue.increment(1),
-    updatedAt: FieldValue.serverTimestamp(),
-  }, {merge: true});
+    // Raw per-player counts, not the account-age-weighted tally that
+    // actually decides the winner. Raw is what a viewer expects a
+    // scoreboard to mean; the weighting exists to blunt burner accounts and
+    // only rarely changes the outcome relative to the raw count.
+    const field = tallyFieldFor(ballotLean(ballot, match), match);
+    if (!field) return;
+
+    tx.set(tallyRef, {
+      [field]: FieldValue.increment(1),
+      total: FieldValue.increment(1),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, {merge: true});
+  });
 });
 
 module.exports.tallyFieldFor = tallyFieldFor;
 module.exports.ballotLean = ballotLean;
+module.exports.needsTally = needsTally;

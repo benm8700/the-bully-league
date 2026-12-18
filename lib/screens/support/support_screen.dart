@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/app_links.dart';
+import '../../core/friendly_error.dart';
 
 /// In-app support/contact form (Build Order step 9b) - CLAUDE.md's Support
 /// & Launch Strategy decision explicitly calls for this over a plain email
@@ -79,7 +80,14 @@ class _SupportScreenState extends State<SupportScreen> {
         );
       }
     } catch (e) {
-      if (mounted) setState(() => _resultMessage = 'Failed to submit: $e');
+      if (mounted) {
+        setState(
+          () => _resultMessage = friendlyError(
+            e,
+            fallback: "Couldn't send your request. Try again.",
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

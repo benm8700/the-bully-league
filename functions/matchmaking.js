@@ -398,7 +398,11 @@ async function enterQueue(auth, data) {
   // Reported so the waiting screen can confirm the reward landed. A perk
   // nobody is told about changes no behaviour, which is the whole reason
   // to surface it at all.
-  return {queued: true, mode, judgePriorityMs: judgePriorityFor(user)};
+  return {queued: true, mode, judgePriorityMs: judgePriorityFor(user),
+    // The waiting screen promises "we'll let you know, close the app" ONLY
+    // when this is true - otherwise the entry never becomes standing and is
+    // dropped once the app stops polling (2026-12-17).
+    canNotify: Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0};
 }
 
 /** Leaves the queue. Safe to call when not queued (idempotent) - the
@@ -810,6 +814,42 @@ async function rejoinResponse(db, mode, uid, m) {
   };
 }
 
+/**
+ * Whether this waiting entry's owner can be pushed - which decides whether
+ * it may become a standing challenge (standingChallenge.js) or is dropped
+ * once the app stops polling. Stamped at queue entry from fcmTokens, so a
+ * player who turns notifications on WHILE waiting (the waiting screen's
+ * "Turn on notifications" button, 2026-12-17) would otherwise stay
+ * un-wakeable for the whole search. Re-read only for entries without it,
+ * and only near the standing threshold, so ordinary polls cost nothing.
+ * Best-effort: any failure just reports the stamped value.
+ */
+const CAN_NOTIFY_RECHECK_FROM_MS = 60 * 1000;
+async function refreshCanNotify(db, mode, uid, entry, waitedMs) {
+  if (entry.canNotify === true) return true;
+  if (waitedMs < CAN_NOTIFY_RECHECK_FROM_MS) return false;
+  try {
+    const tokens = (await db.collection("users").doc(uid).get())
+        .data()?.fcmTokens;
+    if (!Array.isArray(tokens) || tokens.length === 0) return false;
+    // A transaction, not child().set(): the entry may have been paired or
+    // removed since this poll read it, and a blind set would resurrect a
+    // removed entry as a fragment. Returning `cur` unchanged when it is
+    // null lets the SDK retry with the real value rather than aborting on
+    // an empty local cache.
+    await queueRef(mode).child(uid).transaction((cur) => {
+      if (!cur || (cur.status !== "waiting" && cur.status !== "standing")) {
+        return cur;
+      }
+      return {...cur, canNotify: true};
+    });
+    return true;
+  } catch (e) {
+    console.error(`canNotify refresh for ${uid} failed:`, e.message);
+    return false;
+  }
+}
+
 async function pollMatchmaking(auth, data) {
   if (!auth) throw new HttpsError("unauthenticated", "Must be signed in.");
   const mode = data?.mode;
@@ -866,10 +906,12 @@ async function pollMatchmaking(auth, data) {
   const openAllMs = await getTierOpenAllMs();
   const paired = await attemptPairing(uid, mode, matchRef.id, channelName, now, openAllMs);
   if (!paired) {
+    const waitedMs = now - entry.joinedAt;
     return {
       status: "searching",
-      waitedMs: now - entry.joinedAt,
-      tierBand: tierBandFor(now - entry.joinedAt, openAllMs),
+      waitedMs,
+      tierBand: tierBandFor(waitedMs, openAllMs),
+      canNotify: await refreshCanNotify(db, mode, uid, entry, waitedMs),
     };
   }
 
@@ -1698,6 +1740,12 @@ async function completeMatch(auth, data, creds = null) {
   const reports = {};
   if (cleanQuality) reports["captureQuality." + auth.uid] = cleanQuality;
   if (cleanPlatform) reports["devicePlatform." + auth.uid] = cleanPlatform;
+  // How the battle engine ended ("dead_air" = three silent passes in a row),
+  // per reporting device, for functions/battlePayout.js. Outside the claim
+  // for the same reason: whichever device wins, both reports count.
+  const cleanEndReason =
+      require("./battlePayout").sanitiseEndReason(data?.endReason);
+  if (cleanEndReason) reports["endReasons." + auth.uid] = cleanEndReason;
   if (Object.keys(reports).length) {
     await matchRef.update(reports)
         .catch((e) => console.error("quality report failed:", e.message));
@@ -1816,6 +1864,17 @@ async function completeMatch(auth, data, creds = null) {
   }
 
   if (outcome === "completed") {
+    // DEAD AIR / REPEAT PAIRING (functions/battlePayout.js, 2026-12-17). A
+    // ranked/improv battle that ended in silence, or the third+ paying battle
+    // between the same two players in 24h, pays no points or XP and does not
+    // count for quests, the ranked streak or a referral. Rating is untouched
+    // (finalizeMatch applies it as normal). Decided once and stamped on the
+    // match, so the later win bonus follows the same answer.
+    const {decideBattlePayout} = require("./battlePayout");
+    const payout = await decideBattlePayout(matchId, {db});
+    const pays = payout.pays !== false;
+    if (!pays) console.log(`battle rewards for ${matchId} withheld (${payout.reason})`);
+
     // Feeds the repeat-opponent cooldown on the next queue entry, and -
     // for exhibition matches - the counter that unlocks Ranked. Counted
     // on completion rather than on pairing so abandoning a match cannot
@@ -1825,7 +1884,7 @@ async function completeMatch(auth, data, creds = null) {
     // the referred player has now finished a real battle against a real
     // opponent, which is the bar that makes throwaway accounts not worth
     // farming. Best-effort: it must never fail the match that earned it.
-    try {
+    if (pays) try {
       const {grantReferralIfEarned} = require("./referral");
       await Promise.all([match.player1Id, match.player2Id]
           .map((uid) => grantReferralIfEarned(uid)));
@@ -1841,10 +1900,10 @@ async function completeMatch(auth, data, creds = null) {
     // exists to pull people into the real loop - the shared queue and,
     // above all, judging - and clearing it against a friend by
     // appointment does none of that.
-    if (match.mode !== "friend") try {
+    if (match.mode !== "friend" && pays) try {
       const {recordQuestEvent} = require("./quests");
       await Promise.all([match.player1Id, match.player2Id]
-          .map((uid) => recordQuestEvent(uid, "matches")));
+          .map((uid) => recordQuestEvent(uid, "matches", {sourceId: matchId})));
     } catch (e) {
       console.error(`quest match event for ${matchId} failed:`, e.message);
     }
@@ -1892,8 +1951,8 @@ async function completeMatch(auth, data, creds = null) {
     // playing it climbs your one title ladder), so it earns the participation
     // award like ranked. It just can't be farmed the way a friend battle can,
     // because improv pairs you with a random stranger, not a chosen buddy.
-    if (match.mode === "ranked" || match.mode === "tournament" ||
-        match.mode === "improv") try {
+    if (pays && (match.mode === "ranked" || match.mode === "tournament" ||
+        match.mode === "improv")) try {
       const {awardPoints, pointsSettings, awardAmount} = require("./points");
       const rates = await pointsSettings();
       const multiplier = match.eventWindow?.qualified === true ?
@@ -1909,7 +1968,7 @@ async function completeMatch(auth, data, creds = null) {
     }
     // The weekly RANKED streak (rankedStreak.js). Ranked only - not
     // tournament or improv. Best-effort, never throws.
-    if (match.mode === "ranked") {
+    if (match.mode === "ranked" && pays) {
       const {recordRankedForStreak} = require("./rankedStreak");
       await Promise.all([match.player1Id, match.player2Id]
           .map((uid) => recordRankedForStreak(uid)));

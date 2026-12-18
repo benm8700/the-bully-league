@@ -10,6 +10,7 @@ import '../theme/house_theme.dart';
 import 'emoji_rate_row.dart';
 import 'turnstile_challenge.dart';
 import 'neon_dialog.dart';
+import '../core/friendly_error.dart';
 
 /// The live crowd's reaction to a Main Stage battle.
 ///
@@ -174,7 +175,7 @@ class _LiveReactionPanelState extends State<LiveReactionPanel> {
         _busy = false;
         _error = e.code == 'already-exists'
             ? 'You already reacted to this battle.'
-            : e.message ?? 'Could not send that reaction.';
+            : friendlyError(e, fallback: 'Could not send that reaction.');
         if (e.code == 'already-exists') _reacted = true;
       });
     }

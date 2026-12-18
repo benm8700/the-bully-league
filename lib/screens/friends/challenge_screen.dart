@@ -14,6 +14,7 @@ import '../../widgets/expiry_countdown.dart';
 import '../directory/player_search_screen.dart';
 import '../match/pre_match_screen.dart';
 import '../match/recording_consent_screen.dart';
+import '../../core/friendly_error.dart';
 
 /// Where an SMS invite points. Placeholder until a real store listing exists
 /// (same as the website's download CTA); swap when the app ships.
@@ -156,8 +157,13 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
           .call<Map<String, dynamic>>({
             if (looksPhone) 'phone': input else 'username': input,
             if (_private) 'private': true,
+            'allowMerge': true,
           });
       if (!mounted) return;
+      if (await _startIfMerged(r.data)) {
+        field.clear();
+        return;
+      }
       // No account on that number yet - fire an SMS invite; the challenge is
       // stashed and auto-delivered when they sign up with that number.
       if (r.data['needsInvite'] == true) {
@@ -191,8 +197,56 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
       // indistinguishably from a missing player on purpose.
       setState(() {
         _busy = false;
-        _error = e.message ?? 'Could not send that.';
+        _error = friendlyError(e, fallback: 'Could not send that.');
       });
+    }
+  }
+
+  /// They had ALREADY challenged me (TASK 22c): the server accepted their
+  /// challenge instead of sending a second one, so go straight into that
+  /// battle. Returns whether it did.
+  Future<bool> _startIfMerged(Map<String, dynamic> data) async {
+    final matchId = data['matchId'];
+    if (data['merged'] != true || matchId is! String) return false;
+    setState(() => _busy = false);
+    _confirm(
+      '${data['fromUsername'] ?? 'They'} already challenged you - '
+      "it's on!",
+    );
+    await _startAccepted(matchId, isPrivate: data['private'] == true);
+    return true;
+  }
+
+  /// Withdraw a challenge I sent that is still waiting (TASK 22a). Frees one
+  /// of the 3 outstanding slots right away.
+  Future<void> _cancel(Map<String, dynamic> c) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _sent = null;
+    });
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('respondToChallenge')
+          .call<Map<String, dynamic>>({
+            'challengeId': c['challengeId'],
+            'cancel': true,
+          });
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _outgoing = _outgoing
+            .where((o) => o['challengeId'] != c['challengeId'])
+            .toList();
+      });
+      await _load();
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = friendlyError(e, fallback: 'Could not cancel that.');
+      });
+      await _load();
     }
   }
 
@@ -250,13 +304,15 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
       _sent = null;
     });
     try {
-      await FirebaseFunctions.instance
+      final r = await FirebaseFunctions.instance
           .httpsCallable('challengeFriend')
           .call<Map<String, dynamic>>({
             'toUid': uid,
             if (_private) 'private': true,
+            'allowMerge': true,
           });
       if (!mounted) return;
+      if (await _startIfMerged(r.data)) return;
       setState(() {
         _busy = false;
         _sent = 'Challenge sent to $username.';
@@ -267,7 +323,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message ?? 'Could not send that.';
+        _error = friendlyError(e, fallback: 'Could not send that.');
       });
     }
   }
@@ -334,7 +390,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message ?? 'Could not answer that.';
+        _error = friendlyError(e, fallback: 'Could not answer that.');
       });
     }
   }
@@ -597,7 +653,11 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.hourglass_empty, size: 18),
                       title: Text('Waiting on ${c['toUsername']}'),
-                      trailing: ExpiryCountdown(expiresAtMs: c['expiresAtMs']),
+                      subtitle: ExpiryCountdown(expiresAtMs: c['expiresAtMs']),
+                      trailing: TextButton(
+                        onPressed: _busy ? null : () => _cancel(c),
+                        child: const Text('Cancel'),
+                      ),
                     ),
                   ),
                   ..._invites.map(
@@ -656,7 +716,9 @@ Future<void> startChallengeMatch(
   // skipped.
   if (!isPrivate) {
     final consented = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const RecordingConsentScreen()),
+      MaterialPageRoute(
+        builder: (_) => const RecordingConsentScreen(friendBattle: true),
+      ),
     );
     if (consented != true || !context.mounted) return;
   }

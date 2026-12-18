@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/services/auth_service.dart';
 import '../support/support_screen.dart';
+import '../../core/friendly_error.dart';
 
 /// CLAUDE.md's Ban appeal decision: a simple appeal/dispute flow for
 /// banned users, even though the underlying ban decision stays admin
@@ -48,7 +49,12 @@ class _BannedScreenState extends State<BannedScreen> {
       if (mounted) setState(() => _submitted = true);
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = 'Failed to submit appeal: $e');
+        setState(
+          () => _errorMessage = friendlyError(
+            e,
+            fallback: "Couldn't send your appeal. Try again.",
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _submitting = false);

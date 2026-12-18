@@ -271,64 +271,70 @@ exports.castVote = onCall({secrets: [turnstileSecret]}, async (request) => {
   }
 
   const ballotRef = db.collection("votes").doc(matchId).collection("ballots").doc(voterId);
-  const ballotSnap = await ballotRef.get();
-  if (ballotSnap.exists) {
-    throw new HttpsError("already-exists", "You've already voted on this match.");
-  }
-
-  // A FLOOR ON VOTING SPEED, enforced here because the client-side
-  // watch gate is friction rather than a boundary - a modified client
-  // skips that in a line, and this is the half it cannot.
-  //
-  // It is not a rate limit on judging: nobody honest votes twice in four
-  // seconds, because they have to watch two different battles in between.
-  // It is aimed squarely at the only thing that makes random voting worth
-  // doing, which is doing it fast.
   const voterRef = db.collection("users").doc(voterId);
-  const lastVoteAtMs = Number((await voterRef.get()).data()?.lastVoteAtMs);
-  if (Number.isFinite(lastVoteAtMs) && now - lastVoteAtMs < MIN_VOTE_INTERVAL_MS) {
-    throw new HttpsError("failed-precondition",
-        "Slow down - watch the battle before judging it.",
-        {reason: "too-fast"});
-  }
 
   const voterRecord = await getAuth().getUser(voterId);
   const accountAgeMs = now - new Date(voterRecord.metadata.creationTime).getTime();
   const weight = accountAgeMs >= ACCOUNT_AGE_FULL_WEIGHT_MS ? 1 : REDUCED_VOTE_WEIGHT;
 
-  // One atomic batch: the ballot, the voter's rate-limit stamp, and the two
-  // per-player emoji tallies. Incrementing the counts HERE (not at finalize)
-  // makes the feedback land live as judges vote, and the one-ballot-per-voter
-  // guard above means each judge contributes exactly one increment per player.
+  // One atomic TRANSACTION: the ballot, the voter's rate-limit stamp, and the
+  // two per-player emoji tallies. Incrementing the counts HERE (not at
+  // finalize) makes the feedback land live as judges vote.
+  //
+  // The one-ballot-per-voter check and the speed floor are read INSIDE it
+  // (2026-12-17 race fix). They used to be plain reads before a batch, so two
+  // taps landing together both saw "no ballot yet" and both committed:
+  // votesCast and the emoji counts went up twice and the rewards below ran
+  // twice. Now the second one sees the first's ballot and is refused.
   // `emojiCounts` is server-only in firestore.rules, and this path is the
   // Admin SDK, so a client can never inflate its own counts.
-  const batch = db.batch();
-  // votesCast is the voter's lifetime "battles judged" total, shown on their
-  // profile. The one-ballot-per-voter guard above means this batch runs exactly
-  // once per (voter, match), so this increments once per battle judged. Written
-  // on the same voter doc as lastVoteAtMs, in the same atomic batch, so it costs
-  // no extra write. Protected in firestore.rules (server-only).
-  batch.set(voterRef, {lastVoteAtMs: now, votesCast: FieldValue.increment(1)},
-      {merge: true});
-  batch.set(ballotRef, {
-    picks: normalizedPicks,
-    weight,
-    emojiRatings: givenRatings,
-    timestamp: FieldValue.serverTimestamp(),
+  await db.runTransaction(async (tx) => {
+    const [ballotSnap, voterSnap] =
+        await Promise.all([tx.get(ballotRef), tx.get(voterRef)]);
+    if (ballotSnap.exists) {
+      throw new HttpsError("already-exists", "You've already voted on this match.");
+    }
+
+    // A FLOOR ON VOTING SPEED, enforced here because the client-side
+    // watch gate is friction rather than a boundary - a modified client
+    // skips that in a line, and this is the half it cannot.
+    //
+    // It is not a rate limit on judging: nobody honest votes twice in four
+    // seconds, because they have to watch two different battles in between.
+    // It is aimed squarely at the only thing that makes random voting worth
+    // doing, which is doing it fast.
+    const lastVoteAtMs = Number(voterSnap.data()?.lastVoteAtMs);
+    if (Number.isFinite(lastVoteAtMs) && now - lastVoteAtMs < MIN_VOTE_INTERVAL_MS) {
+      throw new HttpsError("failed-precondition",
+          "Slow down - watch the battle before judging it.",
+          {reason: "too-fast"});
+    }
+    // votesCast is the voter's lifetime "battles judged" total, shown on their
+    // profile. The one-ballot-per-voter guard above means this runs exactly once
+    // per (voter, match), so this increments once per battle judged. Written
+    // on the same voter doc as lastVoteAtMs, in the same transaction, so it costs
+    // no extra write. Protected in firestore.rules (server-only).
+    tx.set(voterRef, {lastVoteAtMs: now, votesCast: FieldValue.increment(1)},
+        {merge: true});
+    tx.set(ballotRef, {
+      picks: normalizedPicks,
+      weight,
+      emojiRatings: givenRatings,
+      timestamp: FieldValue.serverTimestamp(),
+    });
+    // A FRIEND battle's emojis stay on the ballot only: two buddies could stage
+    // one, so it must never feed anyone's public emoji fame (2026-11-09).
+    if (match.mode !== "friend") {
+      if (ratingP1 != null) {
+        tx.set(db.collection("users").doc(match.player1Id),
+            {emojiCounts: {[ratingP1]: FieldValue.increment(1)}}, {merge: true});
+      }
+      if (ratingP2 != null) {
+        tx.set(db.collection("users").doc(match.player2Id),
+            {emojiCounts: {[ratingP2]: FieldValue.increment(1)}}, {merge: true});
+      }
+    }
   });
-  // A FRIEND battle's emojis stay on the ballot only: two buddies could stage
-  // one, so it must never feed anyone's public emoji fame (2026-11-09).
-  if (match.mode !== "friend") {
-    if (ratingP1 != null) {
-      batch.set(db.collection("users").doc(match.player1Id),
-          {emojiCounts: {[ratingP1]: FieldValue.increment(1)}}, {merge: true});
-    }
-    if (ratingP2 != null) {
-      batch.set(db.collection("users").doc(match.player2Id),
-          {emojiCounts: {[ratingP2]: FieldValue.increment(1)}}, {merge: true});
-    }
-  }
-  await batch.commit();
 
   // Paying for judgement is the point of the whole currency: votes are the
   // scarce resource this app runs on, and the people whose votes matter
@@ -425,7 +431,7 @@ exports.castVote = onCall({secrets: [turnstileSecret]}, async (request) => {
     await grantReferralIfEarned(voterId, "spectator");
 
     const {recordQuestEvent} = require("./quests");
-    quests = await recordQuestEvent(voterId, "votes");
+    quests = await recordQuestEvent(voterId, "votes", {sourceId: matchId});
   } catch (e) {
     console.error(`vote points for ${voterId} failed:`, e.message);
   }

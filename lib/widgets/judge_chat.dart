@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/services/judge_chat_service.dart';
 import '../theme/app_theme.dart';
+import '../core/friendly_error.dart';
 
 /// The Main Stage judges' private chat - the panel's green room, before, during
 /// and after the battle. Lives on the judge's Main Stage screen. Judges-only
@@ -64,13 +65,8 @@ class _JudgeChatState extends State<JudgeChat> {
       _controller.clear();
     } on Exception catch (e) {
       // Surface the server's reason (too fast / blocked content) plainly.
-      final msg = e.toString();
-      final i = msg.indexOf(']');
       if (mounted) {
-        setState(
-          () =>
-              _error = i >= 0 ? msg.substring(i + 1).trim() : 'Could not send.',
-        );
+        setState(() => _error = friendlyError(e, fallback: 'Could not send.'));
       }
     } finally {
       if (mounted) setState(() => _sending = false);

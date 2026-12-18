@@ -12,6 +12,7 @@ import '../profile/performer_profile_screen.dart';
 import '../settings/blocked_players_screen.dart';
 import '../moderation/clip_takedown_sheet.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 import '../../widgets/report_block_menu.dart' show openReport;
 
 /// Your own battles, over the battle-themed stage background, with a career
@@ -175,7 +176,10 @@ class _MyBattlesScreenState extends State<MyBattlesScreen> {
             padding: const EdgeInsets.all(24),
             child: Center(
               child: Text(
-                'Could not load your battles: ${snap.error}',
+                friendlyError(
+                  snap.error!,
+                  fallback: "Couldn't load your battles. Try again.",
+                ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70),
               ),
@@ -654,9 +658,13 @@ class _BattleCard extends StatelessWidget {
                             // An abandoned match (someone left / no-
                             // showed) is a no-contest, not a judged
                             // tie. A finalized 'completed' match with
-                            // no winner is a genuine DRAW.
+                            // no winner is a DRAW only if judges voted;
+                            // a window that closed with no (weighted)
+                            // ballots is UNJUDGED.
                             ? (status == 'abandoned'
                                   ? _Result.noContest
+                                  : _wasUnjudged(match)
+                                  ? _Result.unjudged
                                   : _Result.draw)
                             : meWon
                             ? _Result.win
@@ -885,6 +893,25 @@ class _BattleCard extends StatelessWidget {
             ),
           ),
         );
+      case _Result.unjudged:
+        // The vote window closed and nobody (with any weight) judged it -
+        // not a tie, so never DRAW. Neutral grey, like NO CONTEST.
+        badge = _badge(
+          bg: Colors.white.withValues(alpha: 0.04),
+          border: Colors.white.withValues(alpha: 0.16),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'UNJUDGED',
+              softWrap: false,
+              style: text.labelSmall?.copyWith(
+                color: Colors.white54,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+        );
       case _Result.noContest:
         // A battle nobody finished (left / no-show) - neutral, no winner, and
         // it never says DRAW, because nothing was actually judged.
@@ -1036,6 +1063,8 @@ class _BattleCard extends StatelessWidget {
               ? 'Private - not judged'
               : result == _Result.privateBattle
               ? 'Private - no judges'
+              : result == _Result.unjudged && total == 0
+              ? 'Voting closed - nobody judged it'
               : total == 0
               ? 'No votes yet'
               : '$total ${total == 1 ? 'person' : 'people'} judged',
@@ -1237,10 +1266,25 @@ class _BattleCard extends StatelessWidget {
   }
 }
 
+/// A finalized, winnerless battle that nobody actually judged (vote window
+/// closed with no weighted ballots) - as opposed to a real tie. Prefers the
+/// server's `unjudged` flag (matchFinalization.js, 2026-12-17); older docs
+/// fall back to the final round-weights (both 0 = no ballot counted), then
+/// the raw `voteCount`.
+bool _wasUnjudged(Map<String, dynamic> match) {
+  final flag = match['unjudged'];
+  if (flag is bool) return flag;
+  final w1 = match['player1FinalWeight'] as num?;
+  final w2 = match['player2FinalWeight'] as num?;
+  if (w1 != null || w2 != null) return (w1 ?? 0) + (w2 ?? 0) <= 0;
+  return ((match['voteCount'] as num?) ?? 0) <= 0;
+}
+
 enum _Result {
   win,
   loss,
   draw,
+  unjudged,
   noContest,
   judging,
   disqualified,

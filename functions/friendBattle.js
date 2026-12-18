@@ -110,6 +110,77 @@ function isPrivateBattle(doc) {
   return doc?.private === true;
 }
 
+/**
+ * How many of the sender's slots are in use (TASK 22b, 2026-12-17). PURE.
+ *
+ * Only a REAL, live challenge counts: status "pending" AND not past its
+ * expiry. Declined, cancelled, accepted, completed and expired ones never
+ * count, and neither do typos - an unknown username or a malformed phone is
+ * refused before anything is written, and a number with no account becomes a
+ * text invite (phoneChallenges), which is not a slot either.
+ *
+ * `exceptToUid`: the pending challenge to the person being challenged right
+ * now is NOT counted against this send. Re-sending to someone already waiting
+ * is a no-op (or flips "Keep it private"), so it must work even at the cap -
+ * before this, a fourth tap on someone already in your three said "You
+ * already have 3 challenges out".
+ *
+ * @param {Array<Object>} challenges challenge docs' data, any status
+ * @return {number}
+ */
+function countOutstanding(challenges, nowMs, exceptToUid = null) {
+  return (challenges ?? []).filter((c) =>
+    isPending(c, nowMs) && (exceptToUid == null || c.toUid !== exceptToUid),
+  ).length;
+}
+
+/**
+ * What a send should do, given the pair's live challenges (TASK 22c). PURE.
+ *
+ *  - "merge":  they ALREADY challenged me (pending, same "Keep it private"
+ *              setting) - accept theirs and go straight into that battle
+ *              instead of minting a second, competing challenge. Both people
+ *              asked for the same thing; the least surprising result is that
+ *              it just starts. Only when the client says it can handle it
+ *              (allowMerge), since an older build would show "Challenge sent"
+ *              while a battle silently started.
+ *              A DIFFERENT private setting is never merged: accepting their
+ *              public challenge would record someone who asked for no
+ *              recording, and accepting their private one would quietly drop
+ *              the judges the sender asked for. Those fall through and both
+ *              stand, as before.
+ *  - "resend": I already have a live one out to them - return it (no-op).
+ *  - "create": a fresh challenge (the only case that needs a free slot).
+ *
+ * @return {"merge"|"resend"|"create"}
+ */
+function challengeAction({mine, theirs, isPrivate, allowMerge, nowMs}) {
+  if (allowMerge && theirs && isPending(theirs, nowMs) &&
+      isPrivateBattle(theirs) === isPrivate) {
+    return "merge";
+  }
+  if (mine && isPending(mine, nowMs)) return "resend";
+  return "create";
+}
+
+/**
+ * Why `uid` may not cancel this challenge, or null if they may (TASK 22a).
+ * PURE. Only the SENDER, and only while it is still waiting for an answer -
+ * an accepted challenge already has a battle behind it, and an expired or
+ * declined one holds no slot anyway.
+ */
+function cancelProblem(challenge, uid, nowMs) {
+  if (!challenge) return "Challenge not found.";
+  if (challenge.fromUid !== uid) return "That isn't your challenge.";
+  if (challenge.status === "cancelled") return null; // idempotent
+  if (!isPending(challenge, nowMs)) {
+    return isExpired(challenge, nowMs) && challenge.status === "pending" ?
+      "That challenge already expired." :
+      "They already answered that challenge.";
+  }
+  return null;
+}
+
 /** The match id a challenge turns into. Derived rather than generated, so
  * two taps cannot produce two documents for one challenge and leave each
  * player alone in a different channel. Same reasoning as tournament
@@ -239,16 +310,27 @@ async function challengeFriend(auth, data) {
     target = snap;
   }
 
-  const [fromSnap, outstandingSnap] = await Promise.all([
+  const [fromSnap, outstandingSnap, theirPendingSnap] = await Promise.all([
     db.collection("users").doc(fromUid).get(),
     db.collection("challenges")
         .where("fromUid", "==", fromUid)
         .where("status", "==", "pending")
         .get(),
+    // Their pending challenges, to spot one already aimed at me (TASK 22c).
+    // Same fromUid+status shape as above, so no new index; the toUid filter
+    // is applied in code.
+    target ?
+      db.collection("challenges")
+          .where("fromUid", "==", target.id)
+          .where("status", "==", "pending")
+          .get() :
+      Promise.resolve({docs: []}),
   ]);
 
-  const outstanding = outstandingSnap.docs
-      .filter((d) => !isExpired(d.data(), nowMs)).length;
+  // Only live, real challenges hold a slot, and the one already out to this
+  // same person never blocks re-sending to them (see countOutstanding).
+  const outstanding = countOutstanding(
+      outstandingSnap.docs.map((d) => d.data()), nowMs, target?.id ?? null);
 
   // Block lists are server-only (userPrivate, see blocking.js); merge them
   // in (with any legacy public copy) before the pure check.
@@ -258,23 +340,50 @@ async function challengeFriend(auth, data) {
     {uid: target?.id ?? fromUid, data: target?.data() ?? null},
   ]);
 
+  // One live challenge per pair, each way.
+  const existing = target ? outstandingSnap.docs.find(
+      (d) => d.data().toUid === target.id && !isExpired(d.data(), nowMs)) :
+    null;
+  const theirs = theirPendingSnap.docs.find(
+      (d) => d.data().toUid === fromUid && !isExpired(d.data(), nowMs)) ?? null;
+  const action = challengeAction({
+    mine: existing?.data() ?? null,
+    theirs: theirs?.data() ?? null,
+    isPrivate,
+    allowMerge: data?.allowMerge === true,
+    nowMs,
+  });
+
   const problem = challengeProblem({
     fromUid,
     from: fromWithBlocks,
     toUid: target?.id ?? null,
     to: toWithBlocks ?? null,
-    outstanding,
+    // The cap only guards a NEW challenge: accepting theirs or re-sending
+    // mine takes no extra slot.
+    outstanding: action === "create" ? outstanding : 0,
     nowMs,
   });
   if (problem) throw new HttpsError("failed-precondition", problem);
 
-  // One live challenge per pair. Re-sending is a no-op that returns the
-  // existing one rather than an error - tapping twice because the first
-  // did not visibly do anything is normal, and two identical challenges
-  // in someone's list is just confusing.
-  const existing = outstandingSnap.docs.find(
-      (d) => d.data().toUid === target.id && !isExpired(d.data(), nowMs));
-  if (existing) {
+  // They already challenged me: accept theirs and start that battle (TASK
+  // 22c). If I also had one out to them, it is closed so it can't be
+  // accepted into a second battle afterwards.
+  if (action === "merge") {
+    const result = await acceptPendingChallenge(db, theirs.id, fromUid);
+    if (existing) {
+      await existing.ref.update({status: "cancelled", cancelledAt: nowMs,
+        cancelledReason: "merged"}).catch(() => {});
+    }
+    return {...result, merged: true, challengeId: theirs.id,
+      fromUsername: theirs.data().fromUsername ?? "They"};
+  }
+
+  // Re-sending is a no-op that returns the existing one rather than an
+  // error - tapping twice because the first did not visibly do anything is
+  // normal, and two identical challenges in someone's list is just
+  // confusing.
+  if (action === "resend") {
     // Re-sent with "Keep it private" flipped: the latest choice wins (it is
     // still unanswered, so nobody has agreed to the other terms yet).
     if ((existing.data().private === true) !== isPrivate) {
@@ -365,13 +474,17 @@ async function supersedeOldFriendMatches(db, a, b, keepId) {
  */
 async function respondToChallenge(auth, data) {
   if (!auth) throw new HttpsError("unauthenticated", "Must be signed in.");
-  const {challengeId, accept} = data || {};
+  const {challengeId, accept, cancel} = data || {};
   if (!challengeId) {
     throw new HttpsError("invalid-argument", "challengeId is required.");
   }
 
   const db = getFirestore();
   const uid = auth.uid;
+  // The SENDER withdrawing their own challenge (TASK 22a). Carried by this
+  // callable rather than a new one, so it ships with one redeploy and no new
+  // function to wire into index.js.
+  if (cancel === true) return cancelChallenge(db, uid, challengeId);
   const nowMs = Date.now();
   const ref = db.collection("challenges").doc(challengeId);
   const snap = await ref.get();
@@ -392,17 +505,73 @@ async function respondToChallenge(auth, data) {
     return {accepted: false};
   }
 
+  return acceptPendingChallenge(db, challengeId, uid);
+}
+
+/**
+ * The sender withdraws a challenge that is still waiting (TASK 22a), which
+ * frees one of their MAX_OUTSTANDING slots straight away. Transactional
+ * against acceptPendingChallenge, so a cancel and an accept landing together
+ * resolve to exactly one of them - never a battle on a cancelled challenge.
+ */
+async function cancelChallenge(db, uid, challengeId) {
+  const ref = db.collection("challenges").doc(challengeId);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const c = snap.exists ? snap.data() : null;
+    const problem = cancelProblem(c, uid, Date.now());
+    if (problem) {
+      throw new HttpsError(c && c.fromUid !== uid ? "permission-denied" :
+        c ? "failed-precondition" : "not-found", problem);
+    }
+    if (c.status === "cancelled") return;
+    tx.update(ref, {status: "cancelled", cancelledAt: Date.now()});
+  });
+  return {cancelled: true};
+}
+
+/**
+ * Turns a pending challenge to `uid` into its battle: creates the match and
+ * marks the challenge accepted in ONE transaction (so it can't race a
+ * cancel), supersedes any stale battle between the pair, and pushes the
+ * challenger. Shared by respondToChallenge (Accept) and challengeFriend's
+ * cross-challenge merge.
+ */
+async function acceptPendingChallenge(db, challengeId, uid) {
+  const nowMs = Date.now();
+  const ref = db.collection("challenges").doc(challengeId);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError("not-found", "Challenge not found.");
+  const challenge = snap.data();
   const {getMatchSettings} = require("./matchSettings");
   const settings = await getMatchSettings("friend");
   const matchId = friendMatchId(challengeId);
   // Fixed by the CHALLENGER when they sent it; the acceptor sees the tag on
-  // the card before tapping Accept, so accepting is agreeing to it.
-  const isPrivate = isPrivateBattle(challenge);
+  // the card before tapping Accept, so accepting is agreeing to it. Re-read
+  // inside the transaction below (a re-send can flip it while pending).
+  let isPrivate = isPrivateBattle(challenge);
   const matchRef = db.collection("matches").doc(matchId);
 
   await db.runTransaction(async (tx) => {
+    const fresh = await tx.get(ref);
     const existing = await tx.get(matchRef);
-    if (existing.exists) return;
+    if (existing.exists) {
+      isPrivate = isPrivateBattle(existing.data());
+      // Legacy half-state (match made, challenge never marked): close it.
+      if (fresh.exists && fresh.data().status === "pending") {
+        tx.update(ref, {status: "accepted", respondedAt: nowMs, matchId});
+      }
+      return;
+    }
+    const c = fresh.data();
+    if (!fresh.exists || c.toUid !== uid || !isPending(c, nowMs)) {
+      throw new HttpsError("failed-precondition",
+          c?.status === "cancelled" ? "They cancelled that challenge." :
+            isExpired(c, nowMs) ? "That challenge expired." :
+              "That challenge is already answered.");
+    }
+    isPrivate = isPrivateBattle(c);
+    tx.update(ref, {status: "accepted", respondedAt: nowMs, matchId});
     tx.set(matchRef, {
       // The challenger is player1, so both clients agree on the fixed
       // Agora uids without negotiating.
@@ -430,8 +599,6 @@ async function respondToChallenge(auth, data) {
       ...(isPrivate ? {liveWatchable: false} : {}),
     });
   });
-
-  await ref.update({status: "accepted", respondedAt: nowMs, matchId});
 
   // A NEW battle between the same two people supersedes any older one that
   // never finished. Found 2026-11-19 (iPhone vs emulator): a battle died
@@ -655,6 +822,9 @@ module.exports = {
   getRecentChallengeTargets,
   // Exported for tests.
   challengeProblem,
+  countOutstanding,
+  challengeAction,
+  cancelProblem,
   parsePrivateFlag,
   isPrivateBattle,
   visibleIncoming,

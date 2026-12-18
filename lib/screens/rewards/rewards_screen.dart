@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/tournament/wildcard_strip.dart';
 import '../vote/my_battles_screen.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// The Rewards screen - where the points wallet is spent.
 ///
@@ -114,7 +115,11 @@ class _RewardsScreenState extends State<RewardsScreen> {
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Could not redeem the day pass.')),
+        SnackBar(
+          content: Text(
+            friendlyError(e, fallback: 'Could not redeem the day pass.'),
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _buying = false);

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/services/auth_service.dart';
 import '../../widgets/neon_action_button.dart';
 import 'signup_screen.dart';
+import '../../core/friendly_error.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -55,7 +56,10 @@ class _LoginScreenState extends State<LoginScreen> {
           email = r.data['email'] as String;
         } on FirebaseFunctionsException catch (e) {
           setState(
-            () => _errorMessage = e.message ?? 'Could not log in. Try again.',
+            () => _errorMessage = friendlyError(
+              e,
+              fallback: 'Could not log in. Try again.',
+            ),
           );
           return;
         }

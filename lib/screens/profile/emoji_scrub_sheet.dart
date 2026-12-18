@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/emoji_ratings.dart';
 import '../../core/services/emoji_scrub_service.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// Spend points to clean up your NEGATIVE emoji ratings (🥱/💩). The rows are
 /// built from [kRemovableEmojiRatings] (derived from the `positive` flag), so a
@@ -130,11 +131,7 @@ class _EmojiScrubSheetState extends State<EmojiScrubSheet> {
   }
 
   String _friendly(Object e) {
-    final s = e.toString();
-    // FirebaseFunctionsException puts the server message after the code.
-    final i = s.indexOf(']');
-    final msg = i >= 0 && i + 1 < s.length ? s.substring(i + 1).trim() : s;
-    return msg.isEmpty ? "Couldn't clean that up." : msg;
+    return friendlyError(e, fallback: "Couldn't clean that up.");
   }
 
   @override

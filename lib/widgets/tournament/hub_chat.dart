@@ -8,6 +8,7 @@ import '../../screens/moderation/report_screen.dart';
 import '../../theme/app_theme.dart';
 import '../admin_only.dart';
 import '../neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// The Main Stage HUB weekly lobby chat.
 ///
@@ -51,9 +52,11 @@ class _HubChatState extends State<HubChat> {
       _controller.clear();
     } on FirebaseFunctionsException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message ?? 'Could not post.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendlyError(e, fallback: 'Could not post.')),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -92,9 +95,11 @@ class _HubChatState extends State<HubChat> {
       await HubService.postAnnouncement(text);
     } on FirebaseFunctionsException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message ?? 'Could not post.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(friendlyError(e, fallback: 'Could not post.')),
+          ),
+        );
       }
     }
   }

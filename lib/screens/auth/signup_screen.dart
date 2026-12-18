@@ -2,6 +2,7 @@ import '../../widgets/big_back_button.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,6 +15,7 @@ import '../../core/services/auth_service.dart';
 import 'login_screen.dart';
 import '../../widgets/neon_action_button.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// Signup is a short sequence of screens - username, then email + password,
 /// then phone, then the texted code - with a "Step N of 4" bar and a back
@@ -382,7 +384,10 @@ class _SignupScreenState extends State<SignupScreen> {
           case 'session-expired':
             _errorMessage = 'That code expired. Tap Resend for a new one.';
           default:
-            _errorMessage = e.message ?? 'Sign up failed.';
+            _errorMessage = friendlyError(
+              e,
+              fallback: 'Sign up failed. Try again.',
+            );
         }
       });
     } catch (_) {
@@ -570,6 +575,67 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
+  /// "Not for me" on the 18+ screen (2026-12-17). It used to call
+  /// maybePop, which does nothing when this screen is the app's first
+  /// screen (the usual case), so the button looked dead. Now: a short sheet
+  /// saying what the app is and that nothing was saved, then back to this
+  /// welcome screen. iOS gives apps no sanctioned way to quit themselves
+  /// (Apple treats it as a crash), so "Close the app" is Android-only; on
+  /// iPhone they just swipe away. No account exists yet at this step, but a
+  /// leftover session is signed out anyway so nothing lingers.
+  Future<void> _notForMe() async {
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    final close = await showNeonSheet<bool>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'No problem',
+                style: Theme.of(sheetContext).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'The Bully League is live roast battles for adults 18+, '
+                'with strong language and offensive comedy. If that is not '
+                'for you, no account was made and nothing was saved.'
+                '${android ? '' : ' You can close the app any time.'}',
+                style: Theme.of(sheetContext).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 20),
+              if (android)
+                FilledButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                  child: const Text('Close the app'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.of(sheetContext).pop(false),
+                child: const Text('Back'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (FirebaseAuth.instance.currentUser != null &&
+        !context.read<AuthService>().signupInProgress.value) {
+      await context.read<AuthService>().signOut();
+      if (!mounted) return;
+    }
+    if (close == true) {
+      await SystemNavigator.pop();
+      return;
+    }
+    // Opened from Log in: "Back" returns there. As the first screen there is
+    // nothing to pop and they simply stay on the welcome screen.
+    if (close == false) await Navigator.of(context).maybePop();
+  }
+
   Widget _buildAge(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
@@ -606,9 +672,7 @@ class _SignupScreenState extends State<SignupScreen> {
         _nextButton(_ageNext, label: "I'm 18 or older"),
         const SizedBox(height: 8),
         TextButton(
-          onPressed: _isSubmitting
-              ? null
-              : () => Navigator.of(context).maybePop(),
+          onPressed: _isSubmitting ? null : _notForMe,
           child: const Text('Not for me'),
         ),
       ],

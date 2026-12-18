@@ -187,10 +187,16 @@ class MatchmakingProgress {
     required this.waited,
     required this.tierBand,
     this.judgePriorityMs = 0,
+    this.canNotify,
   });
 
   final Duration waited;
   final int tierBand;
+
+  /// Whether the server can push this player (a token was on file), which
+  /// decides whether a long wait becomes a standing challenge or is dropped
+  /// once the app stops polling. Null from an older server.
+  final bool? canNotify;
 
   /// The head start today's judging earned, in milliseconds. Zero for
   /// almost everyone, so the UI only mentions it when it is real.
@@ -361,6 +367,7 @@ class MatchmakingService {
                 ),
                 tierBand: (data['tierBand'] as num?)?.toInt() ?? 0,
                 judgePriorityMs: judgePriorityMs,
+                canNotify: data['canNotify'] as bool?,
               ),
             );
         }
@@ -606,6 +613,9 @@ class MatchmakingService {
     // who was disqualified (the caller's opponent) + flags the match so no
     // clip of it can be delivered. See functions/matchmaking.js completeMatch.
     bool violation = false,
+    // How the battle engine ended ('dead_air' = three silent passes in a
+    // row). A dead-air battle pays no points (functions/battlePayout.js).
+    String? endReason,
   }) async {
     await _call('completeMatch', {
       'matchId': matchId,
@@ -619,6 +629,7 @@ class MatchmakingService {
           ? 'ios'
           : 'android',
       if (violation) 'violation': true,
+      'endReason': ?endReason,
     });
   }
 }

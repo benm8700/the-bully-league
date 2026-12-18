@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/services/lobby_chat_service.dart';
 import '../theme/app_theme.dart';
+import '../core/friendly_error.dart';
 
 /// The Main Stage viewers' LOBBY chat - the whole crowd's room, where the
 /// audience talks about the battles before, during and between them. Public
@@ -57,13 +58,8 @@ class _LobbyChatState extends State<LobbyChat> {
       await _service.post(widget.tournamentId, text);
       _controller.clear();
     } on Exception catch (e) {
-      final msg = e.toString();
-      final i = msg.indexOf(']');
       if (mounted) {
-        setState(
-          () =>
-              _error = i >= 0 ? msg.substring(i + 1).trim() : 'Could not send.',
-        );
+        setState(() => _error = friendlyError(e, fallback: 'Could not send.'));
       }
     } finally {
       if (mounted) setState(() => _sending = false);

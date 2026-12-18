@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/services/agora_video_service.dart';
 import '../../core/services/video_call_service.dart';
+import '../../core/friendly_error.dart';
 
 /// Solo practice: rehearse against the real clock, with no opponent.
 ///
@@ -140,7 +141,12 @@ class _SoloPracticeScreenState extends State<SoloPracticeScreen> {
       _beginRound();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Could not start the camera: $e');
+      setState(
+        () => _error = friendlyError(
+          e,
+          fallback: "Couldn't start the camera. Try again.",
+        ),
+      );
     }
   }
 

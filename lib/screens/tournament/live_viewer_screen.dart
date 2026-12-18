@@ -19,6 +19,7 @@ import '../../widgets/live_reaction_panel.dart';
 import '../../widgets/match/watch_strip.dart';
 import '../../widgets/report_block_menu.dart';
 import '../profile/performer_profile_screen.dart';
+import '../../core/friendly_error.dart';
 
 /// Watching a live tournament battle.
 ///
@@ -200,7 +201,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen>
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = e.message ?? 'Could not watch that battle.';
+          _error = friendlyError(e, fallback: 'Could not watch that battle.');
         });
       }
     } catch (e) {

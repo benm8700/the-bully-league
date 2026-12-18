@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/abilities_service.dart';
+import '../../core/friendly_error.dart';
 import 'ability_deploy_bar.dart' show abilityIcon;
 
 /// The pre-match LOADOUT (CLAUDE.md's abilities/power-ups, 2026-10-11).
@@ -80,7 +81,9 @@ class _LoadoutPanelState extends State<LoadoutPanel> {
       if (!mounted) return;
       setState(() => _loadout = before); // revert the optimistic bump
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? "Couldn't add that.")),
+        SnackBar(
+          content: Text(friendlyError(e, fallback: "Couldn't add that.")),
+        ),
       );
     } catch (_) {
       if (!mounted) return;

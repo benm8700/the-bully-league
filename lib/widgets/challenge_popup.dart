@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/friends/challenge_screen.dart' show startChallengeMatch;
 import 'incoming_challenge_card.dart';
+import '../core/friendly_error.dart';
 import 'report_block_menu.dart' show blockPlayer;
 
 /// THE INCOMING-CHALLENGE POP-UP (2026-11-11, developer's call).
@@ -118,7 +119,7 @@ class _ChallengeDialogState extends State<_ChallengeDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message ?? 'Could not accept that.';
+        _error = friendlyError(e, fallback: 'Could not accept that.');
       });
     }
   }

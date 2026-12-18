@@ -100,8 +100,17 @@ function questsForDay(dayKey) {
  * on THIS event, so a completion is announced exactly once rather than
  * re-detected on every subsequent event.
  */
-function applyProgress(state, dayKey, metric, quests = questsForDay(dayKey)) {
+function applyProgress(state, dayKey, metric, quests = questsForDay(dayKey),
+    {sourceId} = {}) {
   const fresh = state?.dayKey === dayKey ? state : {dayKey, counts: {}, done: []};
+  // IDEMPOTENT PER SOURCE (2026-12-17): the same vote or match arriving twice
+  // (a retried call, two finalizations racing) counts once. The day's seen
+  // sources are kept on the day doc, bounded.
+  const seen = Array.isArray(fresh.seen) ? [...fresh.seen] : [];
+  const seenKey = sourceId ? `${metric}:${sourceId}` : null;
+  if (seenKey && seen.includes(seenKey)) {
+    return {state: fresh, completed: [], duplicate: true};
+  }
   const counts = {...(fresh.counts ?? {})};
   const done = [...(fresh.done ?? [])];
   counts[metric] = (Number(counts[metric]) || 0) + 1;
@@ -114,8 +123,15 @@ function applyProgress(state, dayKey, metric, quests = questsForDay(dayKey)) {
       completed.push(quest);
     }
   }
-  return {state: {dayKey, counts, done}, completed};
+  const next = {dayKey, counts, done};
+  if (seenKey) next.seen = [...seen, seenKey].slice(-MAX_SEEN_SOURCES);
+  else if (seen.length) next.seen = seen;
+  return {state: next, completed};
 }
+
+/** How many source ids a day doc remembers for de-duplication. Far above a
+ * real day's votes + battles; past it the oldest are forgotten. */
+const MAX_SEEN_SOURCES = 200;
 
 /** How a day's progress reads to the player. Pure. */
 function questView(state, dayKey) {
@@ -140,7 +156,7 @@ function questView(state, dayKey) {
  * triggered it. The award goes through the same idempotent ledger as
  * everything else, keyed by day and quest, so a retry cannot double-pay.
  */
-async function recordQuestEvent(uid, metric, {nowMs = Date.now()} = {}) {
+async function recordQuestEvent(uid, metric, {nowMs = Date.now(), sourceId} = {}) {
   try {
     const db = getFirestore();
     const dayKey = pacificNow(new Date(nowMs)).dayKey;
@@ -149,8 +165,9 @@ async function recordQuestEvent(uid, metric, {nowMs = Date.now()} = {}) {
 
     const {completed} = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      const result = applyProgress(snap.data(), dayKey, metric);
-      tx.set(ref, result.state);
+      const result = applyProgress(snap.data(), dayKey, metric, undefined,
+          {sourceId});
+      if (!result.duplicate) tx.set(ref, result.state);
       return result;
     });
     if (completed.length === 0) return {completed: []};

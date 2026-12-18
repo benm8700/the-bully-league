@@ -217,6 +217,17 @@ async function deleteAccount(auth) {
     console.error(`follow cleanup for ${userId} failed:`, e.message);
   }
 
+  // The repeat-pairing payout records (functions/battlePayout.js) name both
+  // players and who they battled when; they must not outlive the erasure.
+  try {
+    const pairs = await db.collection("pairPayouts")
+        .where("players", "array-contains", userId).get();
+    for (const doc of pairs.docs) await doc.ref.delete().catch(() => {});
+    summary.pairPayoutsRemoved = pairs.size;
+  } catch (e) {
+    console.error(`pair payout cleanup for ${userId} failed:`, e.message);
+  }
+
   // 5. The user document AND everything beneath it.
   //
   // recursiveDelete, NOT delete(). Deleting a Firestore document does not

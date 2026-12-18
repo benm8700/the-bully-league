@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 
 import '../../core/contact_hash.dart';
+import '../../core/friendly_error.dart';
 
 /// What the player picked: challenge a member, or invite a number.
 class ContactPick {
@@ -131,7 +132,7 @@ class _ContactsInviteScreenState extends State<ContactsInviteScreen> {
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.message;
+        _error = friendlyError(e, fallback: "Couldn't check your contacts.");
         _stage = _Stage.error;
       });
     } catch (_) {

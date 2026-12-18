@@ -1,6 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// Lets a player object to their own battle footage being public.
 ///
@@ -73,7 +74,12 @@ class _ClipTakedownSheetState extends State<ClipTakedownSheet> {
       setState(() => _options = result.data);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = '$e');
+      setState(
+        () => _error = friendlyError(
+          e,
+          fallback: "Couldn't load your options. Try again.",
+        ),
+      );
     }
   }
 
@@ -93,7 +99,12 @@ class _ClipTakedownSheetState extends State<ClipTakedownSheet> {
       setState(() => _done = true);
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.message ?? e.code);
+      setState(
+        () => _error = friendlyError(
+          e,
+          fallback: "Couldn't send that. Try again.",
+        ),
+      );
     } finally {
       if (mounted) setState(() => _working = false);
     }

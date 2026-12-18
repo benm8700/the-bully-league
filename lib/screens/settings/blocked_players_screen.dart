@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/empty_state.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// The people this player has blocked, and the way to undo it.
 ///
@@ -170,7 +171,9 @@ Future<bool> confirmBlock(
   } on FirebaseFunctionsException catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? "Couldn't block them.")),
+        SnackBar(
+          content: Text(friendlyError(e, fallback: "Couldn't block them.")),
+        ),
       );
     }
     return false;

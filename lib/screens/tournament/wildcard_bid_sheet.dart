@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/services/wildcard_auction_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// Open the wildcard bid sheet. The sheet handles the bid and shows its own
 /// feedback; openers should simply re-fetch their auction state on return (the
@@ -116,9 +117,7 @@ class _WildcardBidSheetState extends State<_WildcardBidSheet> {
   }
 
   String _friendly(Object e) {
-    final s = e.toString();
-    final i = s.indexOf('] ');
-    return i >= 0 ? s.substring(i + 2) : 'Could not place your bid.';
+    return friendlyError(e, fallback: 'Could not place your bid.');
   }
 
   @override

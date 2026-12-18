@@ -11,6 +11,7 @@ import '../core/services/panel_video_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/house_theme.dart';
 import 'judges_table.dart';
+import '../core/friendly_error.dart';
 
 /// A seated JUDGE's view of the judges' table during the debate.
 ///
@@ -190,7 +191,7 @@ class _JudgePanelViewState extends State<JudgePanelView> {
         // battle moved on) must say so clearly, not fail silently.
         final msg = raw.contains('Not a Main Stage')
             ? 'This battle has closed — go back and judge the current one.'
-            : (raw.isEmpty ? "Couldn't record that." : raw);
+            : friendlyError(e, fallback: "Couldn't record that.");
         setState(() {
           _optimisticPick = null; // revert the optimistic highlight on failure
           _voteError = msg;

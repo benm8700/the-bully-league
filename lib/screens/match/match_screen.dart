@@ -30,8 +30,10 @@ import '../../core/countries.dart';
 import '../home/main_shell.dart';
 import '../vote/my_battles_screen.dart';
 import 'pre_match_screen.dart';
+import 'recording_consent_screen.dart';
 import '../../widgets/neon_dialog.dart';
 import '../../widgets/report_block_menu.dart';
+import '../../core/friendly_error.dart';
 
 /// Seconds of the muted warmup that ARE recorded, so a clip opens on a short
 /// "here we go" beat instead of a 15s silent staredown.
@@ -416,7 +418,12 @@ class _MatchScreenState extends State<MatchScreen>
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Match setup failed: $e');
+      setState(
+        () => _error = friendlyError(
+          e,
+          fallback: "Couldn't set up the match. Try again.",
+        ),
+      );
       return;
     }
     // Start muted. Agora joins with the mic live, and nothing muted it until
@@ -1557,10 +1564,18 @@ class _MatchScreenState extends State<MatchScreen>
         widget.pairing.matchId,
         quality: _quality.summary,
         turnLog: _isHost == true ? _turnLog.toReport(_nowMs) : null,
+        endReason: (_battle?.isOver ?? false) ? _battle!.endReason : null,
       );
       if (mounted) setState(() => _matchCompleted = true);
     } catch (e) {
-      if (mounted) setState(() => _matchSaveError = 'Could not save match: $e');
+      if (mounted) {
+        setState(
+          () => _matchSaveError = friendlyError(
+            e,
+            fallback: "Couldn't save the match. Try again.",
+          ),
+        );
+      }
     }
   }
 
@@ -2727,17 +2742,27 @@ class _MatchScreenState extends State<MatchScreen>
             });
         final matchId = r.data['matchId'] as String?;
         if (matchId != null) {
-          await _joinRematch(matchId);
+          await _joinRematch(matchId, isPrivate: r.data['private'] as bool?);
           return;
         }
       }
 
       // Nobody's waiting yet - send mine and poll for them to take it up.
-      // A rematch of a private battle stays private.
-      await fns.httpsCallable('challengeFriend').call<Map<String, dynamic>>({
-        'toUid': oppId,
-        if (_isPrivate) 'private': true,
-      });
+      // A rematch of a private battle stays private. allowMerge: if theirs
+      // landed since the check above, the server accepts it instead of
+      // minting a second challenge, and we join that battle.
+      final sent = await fns
+          .httpsCallable('challengeFriend')
+          .call<Map<String, dynamic>>({
+            'toUid': oppId,
+            if (_isPrivate) 'private': true,
+            'allowMerge': true,
+          });
+      final mergedId = sent.data['matchId'];
+      if (sent.data['merged'] == true && mergedId is String) {
+        await _joinRematch(mergedId, isPrivate: sent.data['private'] as bool?);
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _rematchSent = true;
@@ -2777,7 +2802,10 @@ class _MatchScreenState extends State<MatchScreen>
         orElse: () => null,
       );
       if (taken != null) {
-        await _joinRematch((taken as Map)['matchId'] as String);
+        await _joinRematch(
+          (taken as Map)['matchId'] as String,
+          isPrivate: taken['private'] as bool?,
+        );
         return;
       }
       // Simultaneous double-send: the lower uid accepts the other's incoming.
@@ -2795,7 +2823,12 @@ class _MatchScreenState extends State<MatchScreen>
                 'accept': true,
               });
           final matchId = resp.data['matchId'] as String?;
-          if (matchId != null) await _joinRematch(matchId);
+          if (matchId != null) {
+            await _joinRematch(
+              matchId,
+              isPrivate: resp.data['private'] as bool?,
+            );
+          }
         }
       }
     } catch (_) {
@@ -2806,10 +2839,39 @@ class _MatchScreenState extends State<MatchScreen>
   /// Replace this finished match's screen with the new battle's pre-match
   /// check, so finishing the rematch returns Home rather than to a stale
   /// "Match complete" screen.
-  Future<void> _joinRematch(String matchId) async {
+  ///
+  /// A rematch is a NEW recorded battle, so (unless private) it asks for
+  /// recording consent exactly like a first battle - before this it went
+  /// straight to the camera check (TASK 21). [isPrivate] is the new battle's
+  /// flag from the server; null falls back to this battle's (a rematch keeps
+  /// the private setting). Consent is asked BEFORE this battle's engine is
+  /// torn down, so Decline leaves them on this verdict screen intact.
+  Future<void> _joinRematch(String matchId, {bool? isPrivate}) async {
     if (_rematchJoining || !mounted) return;
     _rematchPoll?.cancel();
     setState(() => _rematchJoining = true);
+    if (!(isPrivate ?? _isPrivate)) {
+      final consented = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => const RecordingConsentScreen(friendBattle: true),
+        ),
+      );
+      if (!mounted) return;
+      if (consented != true) {
+        setState(() {
+          _rematchJoining = false;
+          _rematchSent = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No rematch - a judged battle needs your OK to record it.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
     // Fully release THIS match's Agora engine before the new pre-match check
     // initializes a fresh one. createAgoraRtcEngine() is one native engine per
     // process, so a new initialize() while this one is still releasing left the

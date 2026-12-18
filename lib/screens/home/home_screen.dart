@@ -44,6 +44,7 @@ import '../vote/finalize_test_screen.dart';
 import '../../widgets/neon_dialog.dart';
 import '../onboarding/ranked_setup_screen.dart';
 import '../../core/battle_card.dart';
+import '../../core/friendly_error.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -684,7 +685,9 @@ class _DayPassOfferState extends State<_DayPassOffer> {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Could not buy a pass.')),
+        SnackBar(
+          content: Text(friendlyError(e, fallback: 'Could not buy a pass.')),
+        ),
       );
     }
   }
@@ -868,7 +871,9 @@ class _IncomingChallengeBannerState extends State<_IncomingChallengeBanner>
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Could not accept that.')),
+        SnackBar(
+          content: Text(friendlyError(e, fallback: 'Could not accept that.')),
+        ),
       );
       _load();
     }
@@ -1020,7 +1025,7 @@ class _ActiveMatchBannerState extends State<_ActiveMatchBanner>
           ),
         ),
         title: 'In the ${_modeLabel(q.mode)} queue · ${_elapsed(q.joinedAtMs)}',
-        subtitle: "Waiting for an opponent - we'll notify you.",
+        subtitle: 'Waiting for an opponent - tap to check in.',
         onTap: _resumeQueue,
       ),
     );

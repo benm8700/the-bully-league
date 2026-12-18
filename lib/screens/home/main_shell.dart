@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/route_observer.dart';
+import '../../core/services/push_notification_service.dart';
 import '../../widgets/badges/badge_popup.dart';
 import '../../widgets/challenge_popup.dart';
 import '../../widgets/fame_milestone_popup.dart';
@@ -121,6 +122,14 @@ class _MainShellState extends State<MainShell>
     }
     _popupsRunning = true;
     try {
+      // Never stack a pop-up on the "Turn on notifications?" explainer or
+      // the iOS prompt (a new user from a friend's invite has a challenge
+      // waiting the moment Home opens). Capped so a flow that never runs
+      // cannot hold the queue forever.
+      await PushNotificationService.permissionSettled.timeout(
+        const Duration(seconds: 90),
+        onTimeout: () {},
+      );
       do {
         _popupsAgain = false;
         if (!mounted || !_homeOnTop) return;

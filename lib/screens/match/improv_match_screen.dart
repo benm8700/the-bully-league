@@ -13,6 +13,7 @@ import '../../core/services/visual_moderation_service.dart';
 import '../../core/services/yuv_to_jpeg.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// IMPROV STATION match flow (2026-10-16: SIMULTANEOUS).
 ///
@@ -129,7 +130,12 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Match setup failed: $e');
+      setState(
+        () => _error = friendlyError(
+          e,
+          fallback: "Couldn't set up the match. Try again.",
+        ),
+      );
       return;
     }
     if (!mounted) return;

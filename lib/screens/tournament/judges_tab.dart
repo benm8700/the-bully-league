@@ -10,6 +10,7 @@ import '../../widgets/empty_state.dart';
 import '../profile/performer_profile_screen.dart';
 import 'judges_room_screen.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// The Judges tab of the tournament hub.
 ///
@@ -179,7 +180,9 @@ class _JudgesTabState extends State<JudgesTab> {
     } on FirebaseFunctionsException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message ?? 'Could not apply.')),
+          SnackBar(
+            content: Text(friendlyError(e, fallback: 'Could not apply.')),
+          ),
         );
       }
     } finally {
@@ -221,7 +224,9 @@ class _JudgesTabState extends State<JudgesTab> {
     } on FirebaseFunctionsException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message ?? 'Could not withdraw.')),
+          SnackBar(
+            content: Text(friendlyError(e, fallback: 'Could not withdraw.')),
+          ),
         );
       }
     } finally {

@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// A battler's MARKETING-USE preference for one of their battles.
 ///
@@ -93,7 +94,7 @@ class _MarketingConsentSheetState extends State<MarketingConsentSheet> {
     } on FirebaseFunctionsException catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.message ?? "Couldn't save that.";
+          _error = friendlyError(e, fallback: "Couldn't save that.");
           _busy = false;
         });
       }

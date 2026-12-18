@@ -12,6 +12,7 @@ import '../../core/services/visual_moderation_service.dart';
 import '../../widgets/looping_video.dart';
 import 'selfie_card.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// The MANDATORY 60-second "tell me about yourself" intro video (User
 /// Profile System). This is the opponent's ammo, studied on a loop during
@@ -153,7 +154,14 @@ class _IntroVideoCardState extends State<IntroVideoCard> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _status = 'Could not save intro: $e');
+      if (mounted) {
+        setState(
+          () => _status = friendlyError(
+            e,
+            fallback: "Couldn't save your intro. Try again.",
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../widgets/match_clip_player.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../core/friendly_error.dart';
 
 /// Getting the shareable version of one of your own battles.
 ///
@@ -167,7 +168,7 @@ class _GetClipSheetState extends State<GetClipSheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message ?? 'Something went wrong.';
+        _error = friendlyError(e, fallback: 'Something went wrong. Try again.');
       });
     } catch (_) {
       if (!mounted) return;
@@ -232,7 +233,7 @@ class _GetClipSheetState extends State<GetClipSheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message ?? 'Your clip is not ready yet.';
+        _error = friendlyError(e, fallback: 'Your clip is not ready yet.');
       });
     } catch (_) {
       if (!mounted) return;
@@ -581,7 +582,7 @@ class ClipActions {
       ], text: shareText);
       return null;
     } on FirebaseFunctionsException catch (e) {
-      return e.message ?? 'Your clip is not ready yet.';
+      return friendlyError(e, fallback: 'Your clip is not ready yet.');
     } catch (_) {
       return "Couldn't prepare the clip to share.";
     }
@@ -614,7 +615,10 @@ class ClipActions {
             : 'Saved to your gallery.',
       );
     } on FirebaseFunctionsException catch (e) {
-      return ClipSaveResult(false, e.message ?? 'Your clip is not ready yet.');
+      return ClipSaveResult(
+        false,
+        friendlyError(e, fallback: 'Your clip is not ready yet.'),
+      );
     } on GalException catch (e) {
       return ClipSaveResult(
         false,

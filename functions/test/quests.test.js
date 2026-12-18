@@ -188,4 +188,37 @@ check("every day still has a judging quest", () => {
   }
 });
 
+// ------------------------------------------- idempotent per source
+check("the SAME source counted twice only counts once (retry / race)", () => {
+  const quests = [QUESTS.judge3];
+  let r = applyProgress(undefined, DAY, "votes", quests, {sourceId: "m1"});
+  const again = applyProgress(r.state, DAY, "votes", quests, {sourceId: "m1"});
+  assert.strictEqual(again.duplicate, true);
+  assert.strictEqual(again.state.counts.votes, 1);
+  r = applyProgress(again.state, DAY, "votes", quests, {sourceId: "m2"});
+  assert.strictEqual(r.state.counts.votes, 2);
+});
+
+check("a source seen for one metric still counts for another", () => {
+  const r = applyProgress(undefined, DAY, "matches", [QUESTS.play1],
+      {sourceId: "m1"});
+  const w = applyProgress(r.state, DAY, "wins", [QUESTS.win1], {sourceId: "m1"});
+  assert.strictEqual(w.state.counts.wins, 1);
+  assert.deepStrictEqual(w.completed.map((q) => q.id), ["win1"]);
+});
+
+check("seen sources reset with the day", () => {
+  const r = applyProgress(undefined, DAY, "votes", [QUESTS.judge1],
+      {sourceId: "m1"});
+  const next = applyProgress(r.state, "2026-08-18", "votes", [QUESTS.judge1],
+      {sourceId: "m1"});
+  assert.strictEqual(next.state.counts.votes, 1);
+  assert.deepStrictEqual(next.state.seen, ["votes:m1"]);
+});
+
+check("no sourceId keeps the old behaviour (no seen list written)", () => {
+  const r = applyProgress(undefined, DAY, "votes", [QUESTS.judge1]);
+  assert.strictEqual(r.state.seen, undefined);
+});
+
 console.log(`\n${passed} checks passed.`);

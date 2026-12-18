@@ -10,6 +10,7 @@ import '../../core/services/agora_video_service.dart';
 import '../../core/services/event_window.dart';
 import '../../core/services/video_call_service.dart';
 import '../../widgets/framing_silhouette.dart';
+import '../../core/friendly_error.dart';
 
 /// Mandatory one-time onboarding before a player's first match
 /// (CLAUDE.md's Onboarding tutorial decision).
@@ -138,7 +139,12 @@ class _TutorialScreenState extends State<TutorialScreen> {
       setState(() => _cameraReady = true);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Could not start the camera: $e');
+      setState(
+        () => _error = friendlyError(
+          e,
+          fallback: "Couldn't start the camera. Try again.",
+        ),
+      );
     }
   }
 

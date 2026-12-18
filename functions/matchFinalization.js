@@ -121,7 +121,10 @@ function objectionWindowEndMs(match) {
  * Tells both friends who the crowd picked. The one push a friend battle sends
  * after it ends - the verdict is the reason they played. Best-effort.
  */
-async function notifyFriendVerdict(db, matchId, match, winnerId) {
+async function notifyFriendVerdict(db, matchId, match, winnerId, unjudged = false) {
+  // Nobody judged it: there is no verdict to announce, and "the crowd called
+  // it a tie" would be false (2026-12-17). My Battles shows UNJUDGED instead.
+  if (unjudged) return;
   try {
     const [a, b] = await Promise.all([
       db.collection("users").doc(match.player1Id).get(),
@@ -261,27 +264,48 @@ async function finalizeMatch(matchId, {force = false} = {}) {
     judgeWeight = totalWeight;
   }
 
+  // UNJUDGED (2026-12-17): no winner because no weighted ballot landed in the
+  // window - not a tie. Lets the client say UNJUDGED instead of DRAW.
+  const unjudged = !winnerId && !match.mainStage && judgeWeight <= 0;
+
   // FRIEND BATTLES GET A VERDICT AND NOTHING ELSE (2026-11-09). The crowd
   // settles who was funnier; that is the whole payoff. No rating, no win
   // points, no quest, no first-win money, no GOAT/rank sync - you pick your
   // own opponent, so anything of value would be farmable.
   if (match.mode === "friend") {
-    await matchRef.update({
-      voteFinalized: true,
-      winnerId: winnerId ?? null,
-      roundsWon: roundsWon ?? null,
-      player1FinalWeight: player1Weight,
-      player2FinalWeight: player2Weight,
+    // Claimed in a transaction so two finalizations racing (the sweep and a
+    // forced call) cannot both send the verdict push.
+    const claimedFriend = await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(matchRef);
+      if (fresh.data()?.voteFinalized) return false;
+      tx.update(matchRef, {
+        voteFinalized: true,
+        winnerId: winnerId ?? null,
+        roundsWon: roundsWon ?? null,
+        player1FinalWeight: player1Weight,
+        player2FinalWeight: player2Weight,
+        unjudged,
+      });
+      return true;
     });
-    await notifyFriendVerdict(db, matchId, match, winnerId);
+    if (!claimedFriend) return {skipped: "already-finalized"};
+    await notifyFriendVerdict(db, matchId, match, winnerId, unjudged);
     return {winnerId, player1Weight, player2Weight, friend: true};
   }
 
   const player1Ref = db.collection("users").doc(match.player1Id);
   const player2Ref = db.collection("users").doc(match.player2Id);
 
-  await db.runTransaction(async (tx) => {
-    const [p1Snap, p2Snap] = await Promise.all([tx.get(player1Ref), tx.get(player2Ref)]);
+  // THE CLAIM IS INSIDE THE TRANSACTION (2026-12-17 race fix). The
+  // voteFinalized check above is a plain read, so two finalizations landing
+  // together (overlapping sweeps, a forfeit's forced call racing the sweep)
+  // both passed it and both applied Elo, wins and losses. Re-reading the match
+  // here makes Firestore retry the loser, which then sees voteFinalized and
+  // stops before touching rating or paying anything below.
+  const claimed = await db.runTransaction(async (tx) => {
+    const [freshMatch, p1Snap, p2Snap] = await Promise.all(
+        [tx.get(matchRef), tx.get(player1Ref), tx.get(player2Ref)]);
+    if (freshMatch.data()?.voteFinalized) return false;
 
     // A MISSING USER DOCUMENT MEANS A DELETED ACCOUNT, NOT A BUG, and
     // it must not throw. CCPA deletion deliberately keeps the match
@@ -456,18 +480,32 @@ async function finalizeMatch(matchId, {force = false} = {}) {
       roundsWon,
       player1FinalWeight: player1Weight,
       player2FinalWeight: player2Weight,
+      unjudged,
       // Recorded so a thin result is explicable after the fact - "why did
       // that win only move me two points" has an answer on the document.
       voteConfidence: confidence,
     });
+    return true;
   });
+  if (!claimed) return {skipped: "already-finalized"};
+
+  // DEAD AIR / REPEAT PAIRING (functions/battlePayout.js): a battle that
+  // ended in silence, or the third+ paying battle between the same two
+  // players in 24h, moves rating as normal but pays no win points, no "wins"
+  // quest and no first-win money. Usually stamped at completion; a forfeit
+  // win never went through completeMatch, so it is decided here.
+  const {decideBattlePayout} = require("./battlePayout");
+  const payout = winnerId ? await decideBattlePayout(matchId, {db}) :
+    {pays: true};
 
   // The win bonus, paid once the crowd has actually decided. Keyed by
   // match, so the hourly sweep re-examining a finalized match cannot pay
   // twice. A tie pays nobody - there is no winner to reward - but both
   // players already collected the participation award on completion, so a
   // drawn battle is never worth nothing.
-  if (winnerId) {
+  if (winnerId && payout.pays === false) {
+    console.log(`win rewards for ${matchId} withheld (${payout.reason})`);
+  } else if (winnerId) {
     try {
       const {awardPoints, pointsSettings, awardAmount} = require("./points");
       const rates = await pointsSettings();
@@ -483,7 +521,7 @@ async function finalizeMatch(matchId, {force = false} = {}) {
     }
     try {
       const {recordQuestEvent} = require("./quests");
-      await recordQuestEvent(winnerId, "wins");
+      await recordQuestEvent(winnerId, "wins", {sourceId: matchId});
     } catch (e) {
       console.error(`quest win event for ${matchId} failed:`, e.message);
     }

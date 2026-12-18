@@ -8,7 +8,7 @@
  * Run: node test/voteCount.test.js
  */
 const assert = require("assert");
-const {tallyFieldFor, ballotLean} = require("../voteCount");
+const {tallyFieldFor, ballotLean, needsTally} = require("../voteCount");
 
 let checks = 0;
 function check(label, fn) {
@@ -75,6 +75,13 @@ check("a junk or empty ballot leans to nobody", () => {
   assert.strictEqual(ballotLean({}, match), null);
   assert.strictEqual(ballotLean(null, match), null);
   assert.strictEqual(ballotLean({picks: {0: "carol"}}, match), null);
+});
+
+check("a redelivered trigger does not count a ballot twice", () => {
+  assert.strictEqual(needsTally({picks: {0: "alice"}}), true);
+  assert.strictEqual(needsTally({picks: {0: "alice"}, tallied: true}), false);
+  // A ballot that has since been deleted is not counted.
+  assert.strictEqual(needsTally(undefined), false);
 });
 
 console.log(`\n${checks} checks passed.`);

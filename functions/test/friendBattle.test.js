@@ -14,6 +14,7 @@ const {
   challengeProblem, isPending, isExpired, friendMatchId,
   MAX_OUTSTANDING, CHALLENGE_TTL_MS,
   parsePrivateFlag, isPrivateBattle, visibleIncoming,
+  countOutstanding, challengeAction, cancelProblem,
 } = require("../friendBattle");
 
 let passed = 0;
@@ -181,6 +182,113 @@ test("no block list (or no user doc) hides nothing", () => {
   const list = [{id: "1", fromUid: "a"}];
   assert.strictEqual(visibleIncoming(list, {}).length, 1);
   assert.strictEqual(visibleIncoming(list, undefined).length, 1);
+});
+
+// --- outstanding slots (TASK 22b) -----------------------------------------
+
+const live = (over = {}) => ({fromUid: ME, toUid: THEM, status: "pending",
+  expiresAtMs: NOW + 1000, ...over});
+
+test("only live pending challenges hold a slot", () => {
+  const list = [
+    live({toUid: "a"}),
+    live({toUid: "b", status: "declined"}),
+    live({toUid: "c", status: "cancelled"}),
+    live({toUid: "d", status: "accepted"}),
+    live({toUid: "e", status: "completed"}),
+    live({toUid: "f", expiresAtMs: NOW - 1}), // expired, still says pending
+  ];
+  assert.strictEqual(countOutstanding(list, NOW), 1);
+});
+
+test("the challenge already out to this person never blocks re-sending", () => {
+  const list = [live({toUid: "a"}), live({toUid: "b"}), live({toUid: "c"})];
+  assert.strictEqual(countOutstanding(list, NOW), 3);
+  assert.strictEqual(countOutstanding(list, NOW, "b"), 2);
+});
+
+test("no challenges, or a null list, is zero", () => {
+  assert.strictEqual(countOutstanding([], NOW), 0);
+  assert.strictEqual(countOutstanding(undefined, NOW), 0);
+});
+
+test("an unknown username is refused before the cap is ever checked", () => {
+  // Typos must not look like "you have 3 out" - and nothing is written.
+  assert.strictEqual(problem({to: null, outstanding: MAX_OUTSTANDING}),
+      "We couldn't find that player.");
+});
+
+// --- crossed challenges (TASK 22c) ----------------------------------------
+
+const theirsTo = (over = {}) =>
+  ({fromUid: THEM, toUid: ME, status: "pending", expiresAtMs: NOW + 1000,
+    private: false, ...over});
+const act = (over = {}) => challengeAction({
+  mine: null, theirs: null, isPrivate: false, allowMerge: true, nowMs: NOW,
+  ...over,
+});
+
+test("nothing either way: a fresh challenge", () => {
+  assert.strictEqual(act(), "create");
+});
+
+test("they already challenged me: accept theirs instead of a second one", () => {
+  assert.strictEqual(act({theirs: theirsTo()}), "merge");
+});
+
+test("merge wins even if I also have one out to them", () => {
+  assert.strictEqual(act({theirs: theirsTo(), mine: live()}), "merge");
+});
+
+test("a different private setting is never merged", () => {
+  assert.strictEqual(act({theirs: theirsTo({private: true})}), "create");
+  assert.strictEqual(
+      act({theirs: theirsTo(), isPrivate: true, mine: live()}), "resend");
+});
+
+test("matching private settings merge", () => {
+  assert.strictEqual(
+      act({theirs: theirsTo({private: true}), isPrivate: true}), "merge");
+});
+
+test("an old client (no allowMerge) keeps the old two-challenge behaviour", () => {
+  assert.strictEqual(act({theirs: theirsTo(), allowMerge: false}), "create");
+});
+
+test("their expired or answered challenge is not merged", () => {
+  assert.strictEqual(act({theirs: theirsTo({expiresAtMs: NOW - 1})}), "create");
+  assert.strictEqual(act({theirs: theirsTo({status: "declined"})}), "create");
+});
+
+test("my own live challenge to them is a re-send", () => {
+  assert.strictEqual(act({mine: live()}), "resend");
+  assert.strictEqual(act({mine: live({expiresAtMs: NOW - 1})}), "create");
+});
+
+// --- cancelling (TASK 22a) ------------------------------------------------
+
+test("the sender can cancel their pending challenge", () => {
+  assert.strictEqual(cancelProblem(live(), ME, NOW), null);
+});
+
+test("nobody else can cancel it - not even the recipient", () => {
+  assert.ok(cancelProblem(live(), THEM, NOW));
+  assert.ok(cancelProblem(live(), "stranger", NOW));
+});
+
+test("an answered or expired challenge cannot be cancelled", () => {
+  assert.ok(cancelProblem(live({status: "accepted"}), ME, NOW));
+  assert.ok(cancelProblem(live({status: "declined"}), ME, NOW));
+  assert.match(cancelProblem(live({expiresAtMs: NOW - 1}), ME, NOW),
+      /expired/);
+});
+
+test("cancelling twice is harmless", () => {
+  assert.strictEqual(cancelProblem(live({status: "cancelled"}), ME, NOW), null);
+});
+
+test("a missing challenge is refused", () => {
+  assert.ok(cancelProblem(null, ME, NOW));
 });
 
 console.log(`friendBattle: ${passed} checks passed`);
