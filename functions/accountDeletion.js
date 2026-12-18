@@ -25,7 +25,7 @@ const {HttpsError} = require("firebase-functions/v2/https");
  * WHAT IS DELETED OUTRIGHT
  *   - The user document: profile, ammo text, hometown, interests, photos
  *     list, push tokens. This is where the personal data actually lives.
- *   - Profile photos in Cloud Storage.
+ *   - Profile photos and intro videos in Cloud Storage.
  *   - Their own raw match footage (their per-player files only).
  *   - Rendered highlights that were never published, since a composite
  *     necessarily contains them.
@@ -164,6 +164,14 @@ async function deleteAccount(auth) {
   for (const o of photos) {
     await o.delete().catch(() => {});
     summary.profilePhotosDeleted++;
+  }
+  // 3b. Intro videos (profile_videos/{uid}/). Missed until 2026-12-17: the
+  // selfie went with profile_photos but the 60s intro video survived deletion.
+  summary.introVideosDeleted = 0;
+  const [videos] = await bucket.getFiles({prefix: `profile_videos/${userId}/`});
+  for (const o of videos) {
+    await o.delete().catch(() => {});
+    summary.introVideosDeleted++;
   }
 
   // 4. The username claim, so the name returns to the pool.

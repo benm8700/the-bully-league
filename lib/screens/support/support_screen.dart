@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../core/app_links.dart';
+
 /// In-app support/contact form (Build Order step 9b) - CLAUDE.md's Support
 /// & Launch Strategy decision explicitly calls for this over a plain email
 /// link, both to route requests through the app and to satisfy app-store
@@ -170,6 +172,16 @@ class _SupportScreenState extends State<SupportScreen> {
                             )
                           : const Text('Submit'),
                     ),
+                    // Hidden until kSupportEmail (lib/core/app_links.dart)
+                    // holds the real address.
+                    if (hasSupportEmail) ...[
+                      const SizedBox(height: 16),
+                      TextButton(
+                        onPressed: () =>
+                            openExternalUrl('mailto:$kSupportEmail'),
+                        child: Text('Or email us: $kSupportEmail'),
+                      ),
+                    ],
                   ],
                 ),
               ),

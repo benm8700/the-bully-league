@@ -130,7 +130,8 @@ async function makeUser(uid, extra = {}) {
         r.status !== 200, JSON.stringify(r.raw).slice(0, 120));
 
     console.log("\nblocking");
-    await db.collection("users").doc(C).set(
+    // Block lists live server-only in userPrivate (blocking.js).
+    await db.collection("userPrivate").doc(C).set(
         {blockedUserIds: [A]}, {merge: true});
     r = await call(A, "challengeFriend", {username: NAMES[C]});
     const blockedMsg = JSON.stringify(r.raw);
@@ -248,6 +249,7 @@ async function makeUser(uid, extra = {}) {
     }
     for (const uid of [A, B, C]) {
       await db.collection("users").doc(uid).delete().catch(() => {});
+      await db.collection("userPrivate").doc(uid).delete().catch(() => {});
       await auth.deleteUser(uid).catch(() => {});
     }
     console.log(`\n${passed} passed, ${failed} failed`);

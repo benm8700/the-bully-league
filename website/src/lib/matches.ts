@@ -64,6 +64,18 @@ function toFeedMatches(
 const FEED_LIMIT = 20;
 
 /**
+ * Friend battles (and "Keep it private" ones) never appear on the public
+ * website - CLAUDE.md: friend battles are judged in the app but never posted
+ * publicly. Filtered in code after over-fetching, so no extra composite
+ * index is needed (2026-12-17).
+ */
+const FETCH_LIMIT = FEED_LIMIT * 3;
+function isPublicFeedMatch(doc: FirebaseFirestore.QueryDocumentSnapshot) {
+  const d = doc.data();
+  return d.mode !== "friend" && d.private !== true;
+}
+
+/**
  * Match documents exist from pairing time onward now (see
  * functions/matchmaking.js), so the collection also holds matches that are
  * still being played and ones that were abandoned mid-way. The public feed
@@ -88,11 +100,12 @@ export async function getRecentMatches(): Promise<FeedMatch[]> {
     .collection("matches")
     .where("status", "==", COMPLETED)
     .orderBy("createdAt", "desc")
-    .limit(FEED_LIMIT)
+    .limit(FETCH_LIMIT)
     .get();
-  const uids = snap.docs.flatMap((d) => [d.data().player1Id, d.data().player2Id]);
+  const docs = snap.docs.filter(isPublicFeedMatch).slice(0, FEED_LIMIT);
+  const uids = docs.flatMap((d) => [d.data().player1Id, d.data().player2Id]);
   const usernames = await resolveUsernames(db, uids);
-  return toFeedMatches(snap.docs, usernames);
+  return toFeedMatches(docs, usernames);
 }
 
 /**
@@ -110,9 +123,10 @@ export async function getTrendingMatches(): Promise<FeedMatch[]> {
     .collection("matches")
     .where("status", "==", COMPLETED)
     .orderBy("voteCount", "desc")
-    .limit(FEED_LIMIT)
+    .limit(FETCH_LIMIT)
     .get();
-  const uids = snap.docs.flatMap((d) => [d.data().player1Id, d.data().player2Id]);
+  const docs = snap.docs.filter(isPublicFeedMatch).slice(0, FEED_LIMIT);
+  const uids = docs.flatMap((d) => [d.data().player1Id, d.data().player2Id]);
   const usernames = await resolveUsernames(db, uids);
-  return toFeedMatches(snap.docs, usernames);
+  return toFeedMatches(docs, usernames);
 }

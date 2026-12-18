@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_links.dart';
 import '../../core/services/age_verification_service.dart';
 import '../../core/services/auth_service.dart';
 import 'login_screen.dart';
@@ -312,6 +313,8 @@ class _SignupScreenState extends State<SignupScreen> {
           // Accepted on the 18+ screen that now opens sign-up, so the
           // separate "Before you roast" page is skipped for new accounts.
           'contentPolicyAcceptedAt': FieldValue.serverTimestamp(),
+          // Agreed via the Terms / Privacy line under Send code.
+          'termsAcceptedAt': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
         });
 
@@ -740,8 +743,45 @@ class _SignupScreenState extends State<SignupScreen> {
           const SizedBox(height: 24),
           _error(),
           _nextButton(_phoneNext, label: 'Send code'),
+          const SizedBox(height: 16),
+          _termsLine(context),
         ],
       ),
+    );
+  }
+
+  /// "By creating an account you agree to our Terms and Privacy Policy",
+  /// both tappable. Sits under Send code - the last deliberate tap before the
+  /// account is created (the code step auto-submits). Acceptance is recorded
+  /// as `termsAcceptedAt` on the user doc at creation.
+  Widget _termsLine(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final linkStyle = style?.copyWith(
+      color: scheme.primary,
+      decoration: TextDecoration.underline,
+      decorationColor: scheme.primary,
+    );
+    Widget link(String label, String url) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => openExternalUrl(url),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Text(label, style: linkStyle),
+      ),
+    );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('By creating an account you agree to our ', style: style),
+        link('Terms', kTermsUrl),
+        Text(' and ', style: style),
+        link('Privacy Policy', kPrivacyUrl),
+        Text('.', style: style),
+      ],
     );
   }
 

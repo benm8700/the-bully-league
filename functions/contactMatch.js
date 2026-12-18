@@ -137,12 +137,21 @@ async function matchContacts(auth, data) {
       .map((s) => ({hash: s.id, uid: s.data().uid}));
   if (hits.length === 0) return {matches: []};
 
-  const caller = (await db.collection("users").doc(uid).get()).data() ?? {};
+  const callerData = (await db.collection("users").doc(uid).get()).data() ?? {};
   const userSnaps = await db.getAll(
       ...hits.map((h) => db.collection("users").doc(h.uid)));
+  // Block lists are server-only (userPrivate, see blocking.js): merge them
+  // in, with any legacy public copy, before the pure visibility check.
+  const {withBlocksMany} = require("./blocking");
+  const [caller, ...users] = await withBlocksMany(db, [
+    {uid, data: callerData},
+    ...hits.map((h, i) => ({
+      uid: h.uid, data: userSnaps[i].exists ? userSnaps[i].data() : null,
+    })),
+  ]);
   const matches = [];
   hits.forEach((h, i) => {
-    const u = userSnaps[i].exists ? userSnaps[i].data() : null;
+    const u = users[i];
     if (!visibleMatch(uid, caller, h.uid, u)) return;
     matches.push({
       hash: h.hash,

@@ -1,6 +1,5 @@
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {HttpsError} = require("firebase-functions/v2/https");
-const {getAuth} = require("firebase-admin/auth");
 const {normalizeE164} = require("./phoneSignup");
 
 /**
@@ -191,9 +190,14 @@ async function challengeFriend(auth, data) {
   const username = typeof data?.username === "string" ? data.username.trim() : "";
   const toUidInput = typeof data?.toUid === "string" ? data.toUid.trim() : "";
   const phoneInput = typeof data?.phone === "string" ? data.phone.trim() : "";
-  const emailInput = typeof data?.email === "string" ?
-    data.email.trim().toLowerCase() : "";
-  if (!username && !toUidInput && !phoneInput && !emailInput) {
+  // Challenging BY EMAIL was removed (2026-12-17): it told anyone whether an
+  // address had an account, could be tried endlessly, and ignored the
+  // privacy switches. An old client still sending `email` is refused.
+  if (data?.email != null && !username && !toUidInput && !phoneInput) {
+    throw new HttpsError("invalid-argument",
+        "Challenge by username or phone number.");
+  }
+  if (!username && !toUidInput && !phoneInput) {
     throw new HttpsError("invalid-argument", "Who do you want to challenge?");
   }
   const isPrivate = parsePrivateFlag(data?.private);
@@ -216,23 +220,6 @@ async function challengeFriend(auth, data) {
         .where("usernameLower", "==", username.toLowerCase())
         .limit(1).get();
     target = found.empty ? null : found.docs[0];
-  } else if (emailInput) {
-    // The sign-in email on the Auth account. We can't text or email an
-    // invite to an address, so no account here is a plain "not found" with a
-    // nudge toward the phone number (which CAN carry an invite).
-    let authUser = null;
-    try {
-      authUser = await getAuth().getUserByEmail(emailInput);
-    } catch (_) {
-      authUser = null;
-    }
-    if (!authUser) {
-      throw new HttpsError("not-found",
-          "No account uses that email. Try their phone number instead - " +
-          "we'll text them an invite.");
-    }
-    const snap = await db.collection("users").doc(authUser.uid).get();
-    target = snap.exists ? snap : null;
   } else {
     const phone = normalizeE164(phoneInput);
     if (!phone) {
@@ -263,11 +250,19 @@ async function challengeFriend(auth, data) {
   const outstanding = outstandingSnap.docs
       .filter((d) => !isExpired(d.data(), nowMs)).length;
 
+  // Block lists are server-only (userPrivate, see blocking.js); merge them
+  // in (with any legacy public copy) before the pure check.
+  const {withBlocksMany} = require("./blocking");
+  const [fromWithBlocks, toWithBlocks] = await withBlocksMany(db, [
+    {uid: fromUid, data: fromSnap.data() ?? {}},
+    {uid: target?.id ?? fromUid, data: target?.data() ?? null},
+  ]);
+
   const problem = challengeProblem({
     fromUid,
-    from: fromSnap.data() ?? {},
+    from: fromWithBlocks,
     toUid: target?.id ?? null,
-    to: target?.data() ?? null,
+    to: toWithBlocks ?? null,
     outstanding,
     nowMs,
   });
@@ -550,7 +545,9 @@ async function getMyChallenges(auth) {
   // their challenge went out before the block (blocking is silent, so the
   // challenge just quietly expires on their side).
   const incomingLive = visibleIncoming(
-      newestPer(live(incoming), "fromUid"), meSnap.data());
+      newestPer(live(incoming), "fromUid"),
+      {blockedUserIds: await require("./blocking")
+          .blockedIdsFor(db, uid, meSnap.data())});
   const outgoingLive = newestPer(live(outgoing), "toUid");
 
   // An accepted challenge stays "accepted" forever on its own - nothing closes

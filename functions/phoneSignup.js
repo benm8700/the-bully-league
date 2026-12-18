@@ -59,6 +59,11 @@ function phoneInviteExpired(invite, nowMs) {
 
 async function finalizePhoneSignup(auth) {
   if (!auth) throw new HttpsError("unauthenticated", "Must be signed in.");
+  // Called once per app open (lib/app.dart), so it is also where an old
+  // PUBLIC block list is moved to private storage (blocking.js). Best-effort:
+  // readers fall back to the public copy until it moves.
+  await require("./blocking").migrateBlockList(getFirestore(), auth.uid)
+      .catch((e) => console.error("block list migration:", e.message));
   const phone = normalizeE164(auth.token && auth.token.phone_number);
   if (!phone) {
     // No verified phone on the token. Not fatal to the account; the client

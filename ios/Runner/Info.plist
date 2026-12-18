@@ -50,7 +50,7 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save your battle clips to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a photo from your library for your profile.</string>
+	<string>Save your battle clips to a The Bully League album in your photo library.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

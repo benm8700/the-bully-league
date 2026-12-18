@@ -66,6 +66,10 @@ service cloud.firestore {
           // finalizeMatch (Admin SDK). Server-only like roast rating/wins/
           // losses - a client that could write it would fake its improv skill.
           'improvRating', 'improvWins', 'improvLosses',
+          // The block list moved to server-only userPrivate (2026-12-17,
+          // functions/blocking.js): a copy here would be readable by every
+          // member, and blocking is meant to be private.
+          'blockedUserIds',
         ]);
 
       // Uses .get(field, default) rather than direct field access - a
@@ -270,6 +274,12 @@ service cloud.firestore {
           resource.data.get('phoneNumber', null) &&
         request.resource.data.get('phoneVerifiedAt', null) ==
           resource.data.get('phoneVerifiedAt', null) &&
+        // The legacy PUBLIC block list. Blocks now live in server-only
+        // userPrivate (setBlocked, functions/blocking.js), which moves and
+        // deletes this copy lazily. No client writes it (setBlocked always
+        // did), so it is frozen here: nobody can re-publish a block list.
+        request.resource.data.get('blockedUserIds', null) ==
+          resource.data.get('blockedUserIds', null) &&
         // The username, and its lowercased search copy. Written only by
         // setUsername, which filters it, claims it for uniqueness and
         // enforces the change cooldown.
@@ -373,6 +383,8 @@ service cloud.firestore {
     // PRIVATE phone numbers and the phone lookup index (contactMatch.js):
     // server-only. Profiles are readable by every member, so numbers moved
     // here (2026-11-19). No client may read or write any of these.
+    // userPrivate also holds the block list (blockedUserIds, 2026-12-17,
+    // blocking.js) - served to its owner only via getBlockedPlayers.
     match /userPrivate/{userId} {
       allow read, write: if false;
     }

@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_links.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/push_notification_service.dart';
+import '../../widgets/neon_dialog.dart';
+import '../account/delete_account_screen.dart';
 import '../info/rules_screen.dart';
+import '../support/support_screen.dart';
 import 'appearance_screen.dart';
 import 'blocked_players_screen.dart';
 import 'notification_settings_screen.dart';
@@ -17,9 +22,9 @@ import 'battle_card_screen.dart';
 /// notifications, appearance, and who you have blocked. Each entry reuses a
 /// screen that already exists - this is a hub, not new machinery.
 ///
-/// Sign out and Delete my account deliberately live on the Profile tab
-/// (developer's call, 2026-09-17), NOT here - they were duplicated on this
-/// menu and are not needed in both places.
+/// Sign out and Delete my account also live at the bottom of Profile; they
+/// are repeated here (with Support, Terms and Privacy) in a compact footer
+/// group because store reviewers and players look for them in Settings.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
@@ -76,6 +81,41 @@ class AccountScreen extends StatelessWidget {
             label: 'Blocked players',
             onTap: () => _push(context, const BlockedPlayersScreen()),
           ),
+          const Divider(height: 24),
+          _smallTile(
+            context,
+            icon: Icons.support_agent,
+            label: 'Support',
+            onTap: () => _push(context, const SupportScreen()),
+          ),
+          _smallTile(
+            context,
+            icon: Icons.description_outlined,
+            label: 'Terms of Service',
+            external: true,
+            onTap: () => openExternalUrl(kTermsUrl),
+          ),
+          _smallTile(
+            context,
+            icon: Icons.privacy_tip_outlined,
+            label: 'Privacy Policy',
+            external: true,
+            onTap: () => openExternalUrl(kPrivacyUrl),
+          ),
+          _smallTile(
+            context,
+            icon: Icons.logout,
+            label: 'Sign out',
+            onTap: () => _confirmSignOut(context),
+          ),
+          _smallTile(
+            context,
+            icon: Icons.delete_outline,
+            label: 'Delete account',
+            color: const Color(0xFFE05252),
+            onTap: () => _push(context, const DeleteAccountScreen()),
+          ),
+          const SizedBox(height: 16),
         ],
       ),
     );
@@ -83,6 +123,63 @@ class AccountScreen extends StatelessWidget {
 
   void _push(BuildContext context, Widget screen) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
+
+  /// Same as Profile's sign-out: drop this device's push token (best-effort),
+  /// sign out, and clear the pushed routes so the welcome screen shows.
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => NeonDialog(
+        title: const Text('Sign out?'),
+        content: const Text(
+          'You can log back in with your email and password.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final push = context.read<PushNotificationService>();
+    final auth = context.read<AuthService>();
+    final nav = Navigator.of(context);
+    try {
+      await push.unregister();
+    } catch (_) {
+      // Best-effort - never trap someone in an account they're leaving.
+    }
+    await auth.signOut();
+    nav.popUntil((r) => r.isFirst);
+  }
+
+  /// The compact footer rows (Support, legal, sign out, delete).
+  Widget _smallTile(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool external = false,
+    Color? color,
+  }) {
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      leading: Icon(icon, size: 20, color: color),
+      title: Text(label, style: color == null ? null : TextStyle(color: color)),
+      trailing: Icon(
+        external ? Icons.open_in_new : Icons.chevron_right,
+        size: 18,
+      ),
+      onTap: onTap,
+    );
   }
 
   Widget _tile(

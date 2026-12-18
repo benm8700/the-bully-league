@@ -135,6 +135,16 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
     final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
     final looksPhone =
         digits.length >= 7 && RegExp(r'^[+0-9 ()\-.]+$').hasMatch(input);
+    // Challenging by email was removed (2026-12-17): it revealed whether an
+    // address had an account. Usernames never contain '@', so say so here
+    // rather than sending a lookup the server refuses anyway.
+    if (!looksPhone && input.contains('@')) {
+      setState(() {
+        _error = 'Challenge by username or phone number.';
+        _sent = null;
+      });
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -144,12 +154,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
       final r = await FirebaseFunctions.instance
           .httpsCallable('challengeFriend')
           .call<Map<String, dynamic>>({
-            if (looksPhone)
-              'phone': input
-            else if (input.contains('@'))
-              'email': input
-            else
-              'username': input,
+            if (looksPhone) 'phone': input else 'username': input,
             if (_private) 'private': true,
           });
       if (!mounted) return;
@@ -445,7 +450,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                 // pink button opens "Friends from contacts" (members get
                 // Challenge, everyone else Invite - hashed lookup only, see
                 // ContactsInviteScreen). The ONE BOX below is the fallback: a
-                // phone number, username or email, which _send tells apart; a
+                // phone number or username, which _send tells apart; a
                 // number with no account opens a text invite and the challenge
                 // waits for them when they sign up with it.
                 Text('Who are you roasting?', style: text.titleMedium),
@@ -487,7 +492,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                 ),
                 const SizedBox(height: 28),
                 Text(
-                  'Or type a phone number, username or email',
+                  'Or type a phone number or username',
                   style: text.labelMedium,
                 ),
                 const SizedBox(height: 8),
@@ -497,7 +502,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   autocorrect: false,
                   onTapOutside: (_) => FocusScope.of(context).unfocus(),
                   decoration: const InputDecoration(
-                    labelText: 'Phone number, username or email',
+                    labelText: 'Phone number or username',
                     prefixIcon: Icon(Icons.person_search_outlined),
                     border: OutlineInputBorder(),
                   ),

@@ -363,7 +363,11 @@ async function enterQueue(auth, data) {
     username: user.username ?? "Roaster",
     rating: ratingForMode,
     tierIndex: tierIndexFor({rating: ratingForMode}),
-    blockedUserIds: user.blockedUserIds ?? [],
+    // The block list lives server-only in userPrivate (blocking.js), with a
+    // fallback to any legacy public copy not yet migrated. The queue node is
+    // closed to clients (database.rules.json), so carrying it here is fine.
+    blockedUserIds: await require("./blocking")
+        .blockedIdsFor(getFirestore(), auth.uid, user),
     recentOpponentIds: recent,
     joinedAt: Date.now(),
     // An active judge's effective head start, resolved HERE from the

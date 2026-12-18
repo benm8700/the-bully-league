@@ -1278,8 +1278,8 @@ class _PlayWatchDoors extends StatelessWidget {
                   'battle. Take turns, land your best jokes, and the crowd votes '
                   'on who won. Win to climb the ranks.',
               highlight:
-                  'Top performers earn a spot on the Main Stage for a chance to '
-                  'win prizes and fame.',
+                  'Coming soon: the Main Stage, a live show for the league\'s '
+                  'top roasters.',
               accent: _kWatchPurple,
             ),
           ),

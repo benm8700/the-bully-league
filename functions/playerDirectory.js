@@ -93,7 +93,11 @@ async function searchPlayers(auth, data) {
         .then((s) => require("./eventWindow").readEventWindowConfig(s.data()))
         .catch(() => ({enabled: false})),
   ]);
-  const viewer = viewerSnap.data() ?? {};
+  // The block list is server-only (userPrivate, see blocking.js); merged in
+  // here with any legacy public copy.
+  const {withBlocks, withBlocksMany} = require("./blocking");
+  const viewer = withBlocks(viewerSnap.data() ?? {},
+      (await db.collection("userPrivate").doc(auth.uid).get()).data());
 
   // Gated from the start rather than opened now and restricted later,
   // which is the most damaging pricing move available. Trial counts as
@@ -121,12 +125,15 @@ async function searchPlayers(auth, data) {
       .limit(RESULT_LIMIT * 3)
       .get();
 
+  // Each candidate's own (private) block list, so a block hides both ways.
+  const candidates = await withBlocksMany(db,
+      snap.docs.map((d) => ({uid: d.id, data: d.data()})));
   const results = [];
-  for (const doc of snap.docs) {
-    if (results.length >= RESULT_LIMIT) break;
-    if (!isVisibleTo(doc.data(), viewer, auth.uid, doc.id)) continue;
+  snap.docs.forEach((doc, i) => {
+    if (results.length >= RESULT_LIMIT) return;
+    if (!isVisibleTo(candidates[i], viewer, auth.uid, doc.id)) return;
     results.push(publicCard(doc.id, doc.data()));
-  }
+  });
   return {results};
 }
 

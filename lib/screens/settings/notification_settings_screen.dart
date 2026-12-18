@@ -53,7 +53,7 @@ class NotificationSettingsScreen extends StatelessWidget {
       accent: Color(0xFFB45CFF),
       title: 'The Main Stage',
       description:
-          'When the weekly finals go live, when your battle is up, '
+          'Coming soon. When the show goes live, when your battle is up, '
           'and when a battle needs your verdict.',
     ),
     _Category(

@@ -1,4 +1,4 @@
-const {getFirestore} = require("firebase-admin/firestore");
+const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {HttpsError} = require("firebase-functions/v2/https");
 
 /**
@@ -22,10 +22,26 @@ const {HttpsError} = require("firebase-functions/v2/https");
  */
 
 /**
+ * WHERE THE LIST LIVES (moved 2026-12-17). It used to sit on users/{uid},
+ * which every signed-in member can read - so anyone could see who someone
+ * had blocked, breaking "they are never told". It now lives on the
+ * server-only userPrivate/{uid} doc (same home as the private phone number,
+ * see contactMatch.js), which firestore.rules closes to every client.
+ *
+ * MIGRATION. Accounts that blocked people before the move still carry the
+ * old public `blockedUserIds`. Every reader merges the two (mergeBlocked),
+ * so an old block keeps working until it is moved; the move itself happens
+ * lazily (migrateBlockList: on setBlocked, getBlockedPlayers and the
+ * once-per-app-open finalizePhoneSignup), copying the list into userPrivate
+ * and deleting the public field in one transaction. migrateAllBlockLists is
+ * the one-off sweep for accounts that never come back.
+ */
+
+/**
  * A ceiling on the list, for a mundane reason rather than a policy one:
- * `blockedUserIds` lives on the user document, which is read on every
- * entitlement check, every queue entry and every Home load. An unbounded
- * array would make all of those progressively more expensive.
+ * the list is read on every queue entry, challenge, directory search and
+ * contact match. An unbounded array would make all of those progressively
+ * more expensive.
  *
  * High enough that no honest user will ever notice it.
  */
@@ -53,6 +69,85 @@ function applyBlock(current, targetUid, blocked, {max = MAX_BLOCKED} = {}) {
   return {list: [...list, targetUid], changed: true};
 }
 
+/**
+ * The effective block list: the private copy plus any legacy public copy
+ * not yet migrated, deduplicated, junk dropped. PURE.
+ */
+function mergeBlocked(publicData, privateData) {
+  const out = [];
+  for (const src of [privateData?.blockedUserIds, publicData?.blockedUserIds]) {
+    if (!Array.isArray(src)) continue;
+    for (const id of src) {
+      if (typeof id === "string" && id && !out.includes(id)) out.push(id);
+    }
+  }
+  return out;
+}
+
+/**
+ * A user's data with `blockedUserIds` set to the effective (merged) list, so
+ * the pure visibility rules elsewhere (challengeProblem, isVisibleTo,
+ * visibleMatch, visibleIncoming) keep reading one field. PURE. A missing
+ * user stays missing.
+ */
+function withBlocks(userData, privateData) {
+  if (!userData) return userData;
+  return {...userData, blockedUserIds: mergeBlocked(userData, privateData)};
+}
+
+function privateRef(db, uid) {
+  return db.collection("userPrivate").doc(uid);
+}
+
+/** One user's effective block list (server use only). */
+async function blockedIdsFor(db, uid, userData) {
+  const priv = await privateRef(db, uid).get();
+  return mergeBlocked(userData, priv.data());
+}
+
+/**
+ * Many users at once: `users` is [{uid, data}], returns the same data with
+ * the effective block list merged in, in order. One getAll, not N reads.
+ */
+async function withBlocksMany(db, users) {
+  if (users.length === 0) return [];
+  const privs = await db.getAll(...users.map((u) => privateRef(db, u.uid)));
+  return users.map((u, i) => withBlocks(u.data, privs[i].data()));
+}
+
+/**
+ * Moves any legacy public list into userPrivate and deletes the public
+ * field, in one transaction. Returns the effective list either way.
+ * Idempotent; a no-op write-wise once migrated.
+ */
+async function migrateBlockList(db, uid) {
+  const userRef = db.collection("users").doc(uid);
+  const privRef = privateRef(db, uid);
+  return db.runTransaction(async (tx) => {
+    const [userSnap, privSnap] = await tx.getAll(userRef, privRef);
+    const pub = userSnap.data();
+    const list = mergeBlocked(pub, privSnap.data());
+    if (userSnap.exists && pub && "blockedUserIds" in pub) {
+      tx.set(privRef, {blockedUserIds: list}, {merge: true});
+      tx.update(userRef, {blockedUserIds: FieldValue.delete()});
+    }
+    return list;
+  });
+}
+
+/** One-off sweep: migrates every account still carrying the public list. */
+async function migrateAllBlockLists(db = getFirestore()) {
+  const snap = await db.collection("users")
+      .where("blockedUserIds", "!=", null).get();
+  let moved = 0;
+  for (const d of snap.docs) {
+    // eslint-disable-next-line no-await-in-loop
+    await migrateBlockList(db, d.id);
+    moved++;
+  }
+  return {moved};
+}
+
 async function setBlocked(auth, data) {
   if (!auth) throw new HttpsError("unauthenticated", "Must be signed in.");
   const targetUid = data?.userId;
@@ -65,17 +160,24 @@ async function setBlocked(auth, data) {
   }
 
   const db = getFirestore();
-  const ref = db.collection("users").doc(auth.uid);
+  const userRef = db.collection("users").doc(auth.uid);
+  const privRef = privateRef(db, auth.uid);
 
   // A transaction so two rapid taps cannot each read the same list and
   // write conflicting versions of it, which with an array would silently
-  // drop one of the changes.
+  // drop one of the changes. Written to the PRIVATE doc; any legacy public
+  // copy is merged in and deleted in the same write (lazy migration).
   const result = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
+    const [userSnap, privSnap] = await tx.getAll(userRef, privRef);
+    const pub = userSnap.data();
+    const legacy = !!(userSnap.exists && pub && "blockedUserIds" in pub);
     const outcome = applyBlock(
-        snap.data()?.blockedUserIds, targetUid, blocked);
-    if (outcome.changed) {
-      tx.update(ref, {blockedUserIds: outcome.list});
+        mergeBlocked(pub, privSnap.data()), targetUid, blocked);
+    if (outcome.changed || legacy) {
+      tx.set(privRef, {blockedUserIds: outcome.list}, {merge: true});
+    }
+    if (legacy) {
+      tx.update(userRef, {blockedUserIds: FieldValue.delete()});
     }
     return outcome;
   });
@@ -99,9 +201,8 @@ async function setBlocked(auth, data) {
 async function getBlockedPlayers(auth) {
   if (!auth) throw new HttpsError("unauthenticated", "Must be signed in.");
   const db = getFirestore();
-  const snap = await db.collection("users").doc(auth.uid).get();
-  const ids = (snap.data()?.blockedUserIds ?? []).filter(
-      (id) => typeof id === "string" && id);
+  // Reads the private list, migrating any legacy public copy on the way.
+  const ids = await migrateBlockList(db, auth.uid);
   if (ids.length === 0) return {players: []};
 
   const docs = await Promise.all(ids.map((id) =>
@@ -116,4 +217,8 @@ async function getBlockedPlayers(auth) {
   };
 }
 
-module.exports = {setBlocked, getBlockedPlayers, applyBlock, MAX_BLOCKED};
+module.exports = {
+  setBlocked, getBlockedPlayers, applyBlock, MAX_BLOCKED,
+  mergeBlocked, withBlocks, blockedIdsFor, withBlocksMany,
+  migrateBlockList, migrateAllBlockLists,
+};

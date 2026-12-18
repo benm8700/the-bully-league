@@ -65,15 +65,11 @@ class RulesScreen extends StatelessWidget {
           ),
           const _Rule(
             icon: Icons.stairs_outlined,
-            title: 'Battle your way to the Main Stage',
+            title: 'Climb the ranks',
             body:
                 'Day to day, you roast random strangers any time and climb '
-                'the ranks. The Main Stage is the tournament: the big show, '
-                'where the prizes and the prestige are. It runs every week: '
-                'your ranked wins through Wednesday night decide who makes the '
-                'Thursday night show (6pm Pacific). Three of the four '
-                'finals spots are earned by climbing; the fourth is the '
-                'wildcard - anyone can bid points for it.',
+                'the ranks. The Main Stage - a live show for the league\'s '
+                'top roasters - is coming soon.',
           ),
           const _Rule(
             icon: Icons.emoji_emotions_outlined,

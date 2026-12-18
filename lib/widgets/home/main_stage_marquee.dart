@@ -201,9 +201,8 @@ class _MainStageMarqueeState extends State<MainStageMarquee>
         context,
         title: 'Main Stage',
         body:
-            'The weekly championship. The top roasters earn their spot and '
-            'battle live for the title and the belt, every Thursday night. '
-            'The room is closed for now.',
+            'A live show for the league\'s top roasters. Coming soon - the '
+            'room is closed for now.',
         accent: _gold,
       );
     }
@@ -288,6 +287,8 @@ class _MainStageMarqueeState extends State<MainStageMarquee>
       button: true,
       label: _live
           ? 'Main Stage is live now'
+          : !widget.enabled
+          ? 'Main Stage, coming soon'
           : 'Main Stage, weekly championship. Win the Belt.',
       child: GestureDetector(
         onTap: _onTap,
@@ -404,7 +405,10 @@ class _MainStageMarqueeState extends State<MainStageMarquee>
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  widget.sponsor != null
+                  // Closed (switched off): no show-time promise.
+                  !widget.enabled
+                      ? 'Coming soon'
+                      : widget.sponsor != null
                       ? 'Win the Belt · presented by ${widget.sponsor}'
                       : 'Win the Belt · Thursdays 6PM PT',
                   maxLines: 1,
