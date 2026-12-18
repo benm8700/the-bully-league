@@ -58,6 +58,14 @@ const DEFAULTS = {
   // without capping a turn. 0 disables either. Tune these during the beta.
   silenceYieldSeconds: 5,
   firstWordsSeconds: 5,
+  // RAPID ROUNDS quiet-after-speaking timing (2026-12-17, made live-tunable
+  // so the beta can adjust it without an app build). Once a player has
+  // spoken, "TALK TO KEEP IT" shows after afterSpeechWarnMs of quiet and the
+  // mic passes at afterSpeechPassMs. 2000/3500 were set 2026-11-14 after a
+  // friend test found 2.5s passed the mic too fast. Apps older than build 16
+  // ignore these and use the same values built in.
+  afterSpeechWarnMs: 2000,
+  afterSpeechPassMs: 3500,
   /**
    * Vote weight at which a result counts for full rating movement (see
    * voteConfidence in rating.js).
@@ -107,6 +115,8 @@ const LIMITS = {
   graceMs: {min: 0, max: 10000},
   silenceYieldSeconds: {min: 0, max: 30},
   firstWordsSeconds: {min: 0, max: 30},
+  afterSpeechWarnMs: {min: 0, max: 15000},
+  afterSpeechPassMs: {min: 1000, max: 20000},
   // At least 1 (0 would make every result count for nothing), and capped
   // well above any plausible per-match vote count so it can grow with the
   // platform without needing a code change.

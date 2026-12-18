@@ -298,8 +298,6 @@ class _MatchScreenState extends State<MatchScreen>
   // long passes the mic (2s/3.5s - one hidden extra second before the
   // warning, developer's call after testing; 2026-11-14 rapid rounds - finish a line and the mic
   // moves on its own, no dead air).
-  static const int _kAfterSpeechWarnMs = 2000;
-  static const int _kAfterSpeechPassMs = 3500;
   static const int _kTurnSettleMs = 800;
   double _warnFill = 0; // 1..0 while the passing warning drains
   // The handoff flash ("YOUR MIC" / "THEIR MIC") and the last-3-seconds
@@ -1760,7 +1758,7 @@ class _MatchScreenState extends State<MatchScreen>
       setState(() => _barelyHear = barely);
     }
     // Rapid rounds: after you've spoken, a short quiet passes the mic (the
-    // warning shows after [_kAfterSpeechWarnMs]); if you never start, the
+    // warning shows after [MatchSettings.afterSpeechWarnMs]); if you never start, the
     // longer first-words window applies. Either config value at 0 = off.
     final int passAtMs;
     final int warnFromMs;
@@ -1769,8 +1767,10 @@ class _MatchScreenState extends State<MatchScreen>
         clearWarning();
         return;
       }
-      passAtMs = _kAfterSpeechPassMs;
-      warnFromMs = _kAfterSpeechWarnMs;
+      // Server-tunable (config/matchSettings); the warning always starts
+      // before the pass, whatever the console says.
+      passAtMs = _settings.afterSpeechPassMs;
+      warnFromMs = _settings.afterSpeechWarnMs.clamp(0, passAtMs - 500);
     } else {
       if (_settings.firstWordsSeconds <= 0) {
         clearWarning();

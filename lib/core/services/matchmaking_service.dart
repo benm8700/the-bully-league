@@ -28,6 +28,8 @@ class MatchSettings {
     this.graceMs = 1500,
     this.silenceYieldSeconds = 5,
     this.firstWordsSeconds = 5,
+    this.afterSpeechWarnMs = 2000,
+    this.afterSpeechPassMs = 3500,
   });
 
   final int roundCount;
@@ -59,6 +61,13 @@ class MatchSettings {
   /// ...or after this many seconds if they never start talking (0 = off).
   final int firstWordsSeconds;
 
+  /// Rapid rounds, once the player has spoken: quiet this long shows
+  /// "TALK TO KEEP IT"... (server-tunable, config/matchSettings)
+  final int afterSpeechWarnMs;
+
+  /// ...and quiet this long passes the mic.
+  final int afterSpeechPassMs;
+
   /// Total turns in a match - each round gives both players one turn. Legacy
   /// (the old round-loop format); unused by the chess-clock battle.
   int get totalTurns => roundCount * 2;
@@ -88,6 +97,8 @@ class MatchSettings {
         fallback.silenceYieldSeconds,
       ),
       firstWordsSeconds: read('firstWordsSeconds', fallback.firstWordsSeconds),
+      afterSpeechWarnMs: read('afterSpeechWarnMs', fallback.afterSpeechWarnMs),
+      afterSpeechPassMs: read('afterSpeechPassMs', fallback.afterSpeechPassMs),
     );
   }
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 // Replace this one value when the support inbox exists. It is used everywhere
 // the page gives a contact address.
-const SUPPORT_EMAIL = "SUPPORT_EMAIL_TBD";
+const SUPPORT_EMAIL = "thebullyleague.help@gmail.com";
 
 const LAST_UPDATED = "December 17, 2026";
 

@@ -3,10 +3,10 @@ import 'package:url_launcher/url_launcher.dart';
 /// The support email shown on the Support screen ("Or email us: ...").
 /// Replace this ONE value with the real address. While it still equals the
 /// placeholder, the email line is hidden.
-const kSupportEmail = 'SUPPORT_EMAIL_TBD';
+const kSupportEmail = 'thebullyleague.help@gmail.com';
 
 /// True once [kSupportEmail] holds a real address.
-bool get hasSupportEmail => kSupportEmail != 'SUPPORT_EMAIL_TBD';
+bool get hasSupportEmail => kSupportEmail.contains('@');
 
 /// The website's combined Terms of Service + Privacy Policy page. The
 /// fragments jump to each half when the page has those anchors and are
