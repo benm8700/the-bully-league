@@ -62,8 +62,7 @@ class NotificationSettingsScreen extends StatelessWidget {
       accent: Color(0xFFFF2E7E),
       title: 'Comedians you follow',
       description:
-          'When someone you follow is performing, or drops '
-          'a new clip.',
+          'When someone you follow is performing live.',
     ),
     _Category(
       key: 'rank_change',

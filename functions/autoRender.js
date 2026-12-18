@@ -202,6 +202,7 @@ function needsFirstRender(match, nowMs = Date.now()) {
   if (isContentBlocked(match)) return false;
   if (match.status !== "completed") return false;
   if (!RECORDED_MODES.includes(match.mode)) return false;
+  if (match.private === true) return false;
   // Give Agora time to finish uploading ALL of the recording's segments -
   // especially the audio - before rendering, or the clip comes out silent
   // (see MIN_RENDER_DELAY_MS). Skipped when completedAt is absent: test

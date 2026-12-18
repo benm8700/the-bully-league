@@ -59,6 +59,7 @@ const CLOSING_SOON_MS = 6 * 60 * 60 * 1000;
 function matchesWorthNudging(matches, nowMs) {
   return matches.filter((m) => {
     if (m.voteFinalized === true) return false;
+    if (m.private === true) return false;
     if (m.status !== "completed") return false;
     const remaining = m.windowEndMs - nowMs;
     if (remaining <= 0) return false;

@@ -61,6 +61,21 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
   int _index = 0;
   int _votesRemaining = 0;
 
+  /// When the server's vote session lapses (20-minute TTL). Tracked because
+  /// a vote COUNT alone can't see expiry: the feed used to think it still
+  /// had votes after 20 minutes, sent ballots with no token, and every one
+  /// was refused until the judge left the tab and came back.
+  int _sessionExpiresAtMs = 0;
+
+  /// A session being opened right now, shared so two quick votes that both
+  /// find the session gone raise ONE check, not two (the second used to be
+  /// refused as "the quick check didn't finish").
+  Future<bool>? _sessionOpening;
+
+  /// Whether this judge already verified once this visit, so a renewal
+  /// says "keep judging" rather than promising "once only" again.
+  bool _hadSession = false;
+
   /// Battles this judge has already watched to the end in this session, so
   /// swiping back to one (e.g. to retry a failed vote) does not make them
   /// sit through it again - the page itself is rebuilt fresh.
@@ -91,7 +106,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
     // Live matches start and end on their own, so poll for them while the tab
     // is on screen. Cheap - one callable, and only when active.
     _livePoll = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (widget.isActiveTab) _loadLiveNow();
+      if (widget.isActiveTab && _appForeground) _loadLiveNow();
     });
     if (widget.isActiveTab) _maybeShowIntro();
   }
@@ -189,6 +204,9 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
     // spinner.
     if (widget.isActiveTab && !old.isActiveTab) {
       _load(quiet: true);
+      // The live list too - the poll is paused while the tab is hidden, so
+      // without this a stale banner would sit there for up to 20s.
+      _loadLiveNow();
       _maybeShowIntro();
     }
   }
@@ -205,6 +223,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
     // no point fetching for a hidden one.
     if (foreground && widget.isActiveTab) {
       _load(quiet: true);
+      _loadLiveNow();
     }
   }
 
@@ -235,11 +254,13 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
     }
     try {
       final page = await _service.fetch();
-      final remaining = await _service.sessionVotesRemaining();
+      final session = await _service.sessionStatus();
       if (!mounted) return;
       setState(() {
         _matches = page.matches;
-        _votesRemaining = remaining;
+        _votesRemaining = session.votesRemaining;
+        _sessionExpiresAtMs = session.expiresAtMs;
+        if (session.votesRemaining > 0) _hadSession = true;
         _cursorMs = page.nextCursorMs;
         _exhausted = page.nextCursorMs == null;
         _index = 0;
@@ -334,20 +355,65 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
     _service.recordCalls(batch).catchError((_) {});
   }
 
+  /// Whether the session the client holds can still be spent. A margin
+  /// before the server's expiry, so a ballot in flight doesn't land just
+  /// after the session lapses.
+  bool get _sessionUsable =>
+      _votesRemaining > 0 &&
+      DateTime.now().millisecondsSinceEpoch < _sessionExpiresAtMs - 30000;
+
+  /// Opens a fresh session (one Turnstile solve). Concurrent callers share
+  /// one check. Returns false if the check was dismissed or failed.
+  Future<bool> _openSession() {
+    return _sessionOpening ??= () async {
+      try {
+        final token = await _requestChallenge();
+        if (token == null) return false;
+        final status = await _service.startSession(token);
+        _hadSession = true;
+        if (mounted) {
+          setState(() {
+            _votesRemaining = status.votesRemaining;
+            _sessionExpiresAtMs = status.expiresAtMs;
+          });
+        }
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        _sessionOpening = null;
+      }
+    }();
+  }
+
+  /// The server refused the ballot because the session lapsed (expired or
+  /// out of budget). Detected by the machine-readable reason, with the
+  /// message as a fallback for a server deployed before the reason existed.
+  bool _isNoSession(Object e) {
+    if (e is! FirebaseFunctionsException) return false;
+    if (e.code != 'failed-precondition') return false;
+    final details = e.details;
+    if (details is Map && details['reason'] == 'no-session') return true;
+    return (e.message ?? '').contains('No active voting session');
+  }
+
   /// Casts a ballot, opening a session first if there isn't a usable one.
   ///
   /// The challenge is raised BEFORE the vote rather than after a rejection,
   /// so the interruption lands once at the start of a judging run instead
-  /// of arriving as an error mid-scroll.
+  /// of arriving as an error mid-scroll. If the server still says the
+  /// session is gone (it lapsed between our check and the ballot), the
+  /// judge re-verifies and the SAME ballot is retried once - so a judging
+  /// run never dead-ends, however long it goes on.
   Future<bool> _vote(
     String matchId,
     Map<int, String> picks,
     Map<String, String> emojiRatings,
   ) async {
     try {
-      if (_votesRemaining <= 0) {
-        final token = await _requestChallenge();
-        if (token == null) {
+      if (!_sessionUsable) {
+        final opened = await _openSession();
+        if (!opened) {
           // Without this the Vote tap looked like it did nothing.
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -360,9 +426,7 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
           }
           return false;
         }
-        await _service.startSession(token);
         if (!mounted) return false;
-        setState(() => _votesRemaining = 25);
       }
       // Rapid-fire judging (developer, 2026-11-18): move to the next clip
       // the moment Vote is tapped and send the ballot behind it, instead of
@@ -373,11 +437,29 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
       // returns, and a stale count would skip the session check.
       setState(() => _votesRemaining -= 1);
       _advancePast(matchId);
-      final reward = await _service.castVote(
-        matchId: matchId,
-        picks: picks,
-        emojiRatings: emojiRatings,
-      );
+      VoteReward reward;
+      try {
+        reward = await _service.castVote(
+          matchId: matchId,
+          picks: picks,
+          emojiRatings: emojiRatings,
+        );
+      } catch (e) {
+        if (!_isNoSession(e) || !mounted) rethrow;
+        // The session lapsed under us. Forget it, re-verify, retry once.
+        setState(() {
+          _votesRemaining = 0;
+          _sessionExpiresAtMs = 0;
+        });
+        if (!await _openSession()) rethrow;
+        if (!mounted) return false;
+        setState(() => _votesRemaining -= 1);
+        reward = await _service.castVote(
+          matchId: matchId,
+          picks: picks,
+          emojiRatings: emojiRatings,
+        );
+      }
       if (mounted) {
         setState(() {
           // Mark this match judged in the source list so a feed page that
@@ -439,19 +521,23 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
       if (e is FirebaseFunctionsException) {
         final details = e.details;
         final tooFast = details is Map && details['reason'] == 'too-fast';
+        final captcha = details is Map && details['reason'] == 'captcha-failed';
         if (e.code == 'already-exists' ||
-            e.code == 'permission-denied' ||
-            (e.code == 'failed-precondition' && !tooFast)) {
+            (e.code == 'permission-denied' && !captcha) ||
+            (e.code == 'failed-precondition' && !tooFast && !_isNoSession(e))) {
           retry = false;
         }
       }
       if (mounted) {
-        // The vote was spent optimistically; give it back.
-        setState(() => _votesRemaining += 1);
+        // The vote was spent optimistically; give it back (never past zero -
+        // a lapsed session was already reset to nothing).
+        setState(() {
+          if (_votesRemaining >= 0) _votesRemaining += 1;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${friendlyError(e, doing: 'casting your vote')}'
+              '${_voteErrorMessage(e)}'
               '${retry ? ' Swipe back to vote again.' : ''}',
             ),
           ),
@@ -459,6 +545,28 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
       }
       return false;
     }
+  }
+
+  /// A vote failure in words a judge can act on. The generic mapping reads
+  /// "This account can't do that." for any permission-denied, which is
+  /// wrong and alarming for a CAPTCHA that simply didn't pass.
+  String _voteErrorMessage(Object e) {
+    if (e is FirebaseFunctionsException) {
+      final details = e.details;
+      final reason = details is Map ? details['reason'] : null;
+      if (reason == 'captcha-failed' ||
+          (e.message ?? '').contains('Turnstile')) {
+        return "The quick check didn't go through.";
+      }
+      if (_isNoSession(e)) {
+        return "The quick check didn't finish, so that vote wasn't counted.";
+      }
+      if (e.code == 'permission-denied' &&
+          (e.message ?? '').contains('participants')) {
+        return "You can't judge your own battle.";
+      }
+    }
+    return friendlyError(e, doing: 'casting your vote');
   }
 
   /// Slides to the clip after [matchId], if there is one.
@@ -490,14 +598,18 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Quick check before you start judging',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              _hadSession
+                  ? 'Quick check to keep judging'
+                  : 'Quick check before you start judging',
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Once only - then judge as many battles as you like.',
-              style: TextStyle(fontSize: 12),
+            Text(
+              _hadSession
+                  ? 'Your last check timed out. One tap and you carry on.'
+                  : 'Once only - then judge as many battles as you like.',
+              style: const TextStyle(fontSize: 12),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -589,11 +701,14 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
       matchup: single == null ? null : '${single.p1} vs ${single.p2}',
       onTap: single == null
           ? _openLiveSheet
-          : () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => LiveViewerScreen(matchId: single.matchId),
-                ),
-              ),
+          : () => Navigator.of(context)
+                .push(
+                  MaterialPageRoute(
+                    builder: (_) => LiveViewerScreen(matchId: single.matchId),
+                  ),
+                )
+                // Back from watching: that battle has likely ended.
+                .then((_) => _loadLiveNow()),
     );
   }
 
@@ -621,11 +736,13 @@ class _WatchFeedScreenState extends State<WatchFeedScreen>
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.of(sheetCtx).pop();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => LiveViewerScreen(matchId: m.matchId),
-                    ),
-                  );
+                  Navigator.of(context)
+                      .push(
+                        MaterialPageRoute(
+                          builder: (_) => LiveViewerScreen(matchId: m.matchId),
+                        ),
+                      )
+                      .then((_) => _loadLiveNow());
                 },
               ),
           ],

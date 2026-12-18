@@ -178,10 +178,37 @@ class WatchFeedService {
     }
   }
 
-  Future<void> startSession(String turnstileToken) async {
-    await FirebaseFunctions.instance
+  /// The current session's budget AND expiry, so the feed can tell a session
+  /// that has quietly lapsed (20-minute TTL server-side) from one that is
+  /// still good - a vote count alone can't, and judges got locked out after
+  /// 20 minutes because of it.
+  Future<VoteSessionStatus> sessionStatus() async {
+    try {
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('getVoteSession')
+          .call<Map<String, dynamic>>();
+      if (result.data['active'] != true) return VoteSessionStatus.none;
+      return VoteSessionStatus(
+        votesRemaining: (result.data['votesRemaining'] as num?)?.toInt() ?? 0,
+        expiresAtMs: (result.data['expiresAtMs'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return VoteSessionStatus.none;
+    }
+  }
+
+  Future<VoteSessionStatus> startSession(String turnstileToken) async {
+    final result = await FirebaseFunctions.instance
         .httpsCallable('startVoteSession')
         .call<Map<String, dynamic>>({'turnstileToken': turnstileToken});
+    // Expiry on the DEVICE clock (the session was just opened, and the TTL
+    // is 20 minutes server-side), not the server's absolute expiresAtMs - a
+    // phone whose clock runs fast would otherwise think a brand-new session
+    // had already lapsed and re-challenge on every vote.
+    return VoteSessionStatus(
+      votesRemaining: (result.data['votesRemaining'] as num?)?.toInt() ?? 25,
+      expiresAtMs: DateTime.now().millisecondsSinceEpoch + 20 * 60 * 1000,
+    );
   }
 
   /// Records calls on settled battles - private guesses against results
@@ -233,6 +260,19 @@ class WatchFeedService {
       earnedSkips: (judge?['earnedSkips'] as num?)?.toInt() ?? 0,
     );
   }
+}
+
+/// A vote session as the client last saw it.
+class VoteSessionStatus {
+  const VoteSessionStatus({
+    required this.votesRemaining,
+    required this.expiresAtMs,
+  });
+
+  static const none = VoteSessionStatus(votesRemaining: 0, expiresAtMs: 0);
+
+  final int votesRemaining;
+  final int expiresAtMs;
 }
 
 /// What a vote paid, and whether the window bonus was applied.

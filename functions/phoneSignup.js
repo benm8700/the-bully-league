@@ -119,6 +119,9 @@ async function finalizePhoneSignup(auth) {
           createdAtMs: nowMs,
           expiresAtMs: nowMs + ATTACHED_CHALLENGE_TTL_MS,
           fromPhoneInvite: true,
+          // The inviter's "Keep it private" choice carries through to the
+          // real challenge (and so to the match respondToChallenge makes).
+          private: pc.private === true,
         });
         return true;
       });

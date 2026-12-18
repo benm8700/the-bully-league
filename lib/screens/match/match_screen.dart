@@ -31,6 +31,7 @@ import '../home/main_shell.dart';
 import '../vote/my_battles_screen.dart';
 import 'pre_match_screen.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../widgets/report_block_menu.dart';
 
 /// Seconds of the muted warmup that ARE recorded, so a clip opens on a short
 /// "here we go" beat instead of a 15s silent staredown.
@@ -120,9 +121,37 @@ class _MatchScreenState extends State<MatchScreen>
   bool _initialized = false;
   String? _error;
 
+  /// Whether THIS phone drives the battle engine right now. Starts as the
+  /// elected host (player1). In a FRIEND battle the job can move (2026-12-17,
+  /// developer's rule: one player dropping never freezes the battle): the
+  /// phone that goes away hands it over, the other takes it when the driver's
+  /// clock goes quiet, and a phone rejoining a running battle follows.
   bool? _isHost;
 
-  /// HOST only: every turn change, for the clock in the highlight clip.
+  /// Who was ELECTED host (player1) - fixed, unlike [_isHost]. Used for the
+  /// coin flip and to break a dead heat when both phones drove at once.
+  bool _electedHost = false;
+
+  /// Friend battle: the opponent is gone (app closed, locked, no signal) but
+  /// the battle keeps running - shows the small "NAME dropped" pill.
+  bool _opponentDropped = false;
+
+  /// Friend: this phone re-entered a battle that was already running (from
+  /// Home's rejoin banner) and waits for the other phone's clock.
+  Timer? _rejoinFallback;
+
+  bool get _isFriend => widget.pairing.mode == 'friend';
+
+  /// "Keep it private" friend battle: no recording, no judges, no verdict.
+  bool get _isPrivate => _isFriend && widget.pairing.isPrivate;
+
+  /// Modes that heartbeat and watch the opponent through the battle: ranked
+  /// (forfeit on a stale opponent) and friend (keep going, cancel only when
+  /// both are gone).
+  bool get _tracksPresence => widget.pairing.mode == 'ranked' || _isFriend;
+
+  /// Every turn change, for the clock in the highlight clip. Every phone
+  /// logs what it sees; whichever is driving at the end sends it.
   final _turnLog = TurnLog();
 
   StreamSubscription<Map<String, dynamic>>? _msgSub;
@@ -191,6 +220,10 @@ class _MatchScreenState extends State<MatchScreen>
   Timer? _battleHeartbeat;
   Timer? _forfeitTimer;
   bool _wonByForfeit = false;
+  // RANKED: this player was the one who left (or dropped past the grace), and
+  // the opponent claimed the forfeit - a LOSS, already settled, so the verdict
+  // must not say "your battle is with the crowd".
+  bool _lostByForfeit = false;
   bool _noContest = false;
   // True while waiting out the grace after the opponent's video dropped, so the
   // frozen battle shows an "opponent disconnected - settling…" overlay.
@@ -599,14 +632,19 @@ class _MatchScreenState extends State<MatchScreen>
     // (the engine itself is keyed by Firebase uid). Deterministic: the lower
     // uid (player1) hosts.
     _isHost = myUid < oppUid;
+    _electedHost = _isHost!;
     // Both devices heartbeat through the ranked battle so the server can tell
     // a crash/force-quit (heartbeat stops) from a brief RTC blip (app alive,
-    // heartbeat continues). Friend battles don't forfeit, so they don't need it.
-    if (widget.pairing.mode == 'ranked') {
+    // heartbeat continues). Friend battles heartbeat too: they never forfeit,
+    // but the server calls one off once BOTH players have gone.
+    if (_tracksPresence) {
       _startBattleHeartbeat();
       _startHostWatchdog();
     }
-    if (_isHost!) {
+    if (_isHost! && _isFriend) {
+      // May be a rejoin into a battle that is already running - check first.
+      unawaited(_friendHostStart());
+    } else if (_isHost!) {
       // Started here rather than at pairing because host election is the
       // first moment both players are provably in the channel - starting
       // earlier would record an empty room while the second player was
@@ -621,6 +659,102 @@ class _MatchScreenState extends State<MatchScreen>
       // _runHostSequence), not here - see _kRecordLeadSeconds.
       unawaited(_runHostSequence());
     }
+  }
+
+  /// FRIEND, elected host: start the show - unless this phone is REJOINING a
+  /// battle that is already running (the round-1 stamp is on the match), in
+  /// which case it must not restart the countdown: it follows the other
+  /// phone, which kept the clock going, and picks up wherever it is now.
+  Future<void> _friendHostStart() async {
+    var underway = false;
+    try {
+      final d = await FirebaseFirestore.instance
+          .collection('matches')
+          .doc(widget.pairing.matchId)
+          .get();
+      final m = d.data();
+      underway = m?['status'] == 'pending' && m?['battleStartedAt'] != null;
+    } catch (_) {
+      // Can't tell - start normally (the old behaviour).
+    }
+    if (!mounted || _violationEnded || _phase == _Phase.verdict) return;
+    // The other phone's clock may already have reached us meanwhile.
+    if (_isHost != true || _battle != null) return;
+    if (!underway) {
+      await _runHostSequence();
+      return;
+    }
+    _isHost = false;
+    _lastHostStateMs = _nowMs;
+    // Nobody driving after all (both phones had dropped): fall back to a
+    // fresh start rather than a screen waiting forever.
+    _rejoinFallback?.cancel();
+    _rejoinFallback = Timer(const Duration(seconds: 8), () {
+      if (!mounted || _battle != null || _violationEnded) return;
+      if (_phase != _Phase.waitingForOpponent) return;
+      _isHost = true;
+      unawaited(_runHostSequence());
+    });
+  }
+
+  /// FRIEND: whether a battle state from the OTHER phone should win over the
+  /// one this phone is driving (both drove at once, e.g. after a signal gap).
+  /// The further-along battle wins; a dead heat stays with the elected host.
+  bool _shouldYieldTo(MainStageBattleState theirs) {
+    final mine = _battle;
+    if (mine == null) return true;
+    if (theirs.isOver != mine.isOver) return theirs.isOver;
+    if (theirs.turn != mine.turn) return theirs.turn > mine.turn;
+    final tf = theirs.floorTakenMs ?? 0;
+    final mf = mine.floorTakenMs ?? 0;
+    if (tf != mf) return tf > mf;
+    return !_electedHost;
+  }
+
+  /// FRIEND: stop driving and follow the other phone's clock.
+  void _relinquishEngine() {
+    _isHost = false;
+    _battleTick?.cancel();
+    _battleTick = null;
+    _lastHostStateMs = _nowMs;
+  }
+
+  /// FRIEND: the driving phone went quiet (dropped, locked, crashed) - take
+  /// the engine over from the last state we saw so the clock keeps running.
+  /// The time it was quiet still counts (the engine settles from the
+  /// absolute timestamps in the state). If it went before round 1 opened,
+  /// open the battle here.
+  void _takeOverEngine() {
+    if (!_isFriend || _isHost == true || _violationEnded) return;
+    // A phone that is itself in the background never takes the engine.
+    if (_phase == _Phase.verdict || _appAway) return;
+    final b = _battle;
+    if (b != null && b.isOver) return;
+    _isHost = true;
+    _hostStalled = false;
+    _opponentAway = true;
+    _rejoinFallback?.cancel();
+    if (b == null) {
+      if (_phase != _Phase.warmup) {
+        _isHost = false; // nothing to drive yet
+        return;
+      }
+      _ticker?.cancel();
+      unawaited(_openEngine());
+      return;
+    }
+    _engineStarted = true;
+    _startEngineTick();
+    _hostApply(MsEvent.tick);
+  }
+
+  /// HOST: the authoritative ~300ms tick.
+  void _startEngineTick() {
+    _battleTick?.cancel();
+    _battleTick = Timer.periodic(const Duration(milliseconds: 300), (_) {
+      if (_battle == null || _battle!.isOver || _violationEnded) return;
+      _hostApply(MsEvent.tick);
+    });
   }
 
   /// Ranked only: keep a presence heartbeat going through the battle so the
@@ -683,8 +817,15 @@ class _MatchScreenState extends State<MatchScreen>
       _endCountdownNoContest();
       return;
     }
-    if (!_battleLive || widget.pairing.mode != 'ranked') return;
+    if (!_battleLive || !_tracksPresence) return;
     _appAway = true;
+    if (_isFriend && _isHost == true) {
+      // FRIEND: the battle goes on without us. Send the latest clock, then
+      // hand the engine to the other phone (it takes over on 'away') - an
+      // iPhone in the background stops our timers, which used to freeze it.
+      _hostApply(MsEvent.tick);
+      _relinquishEngine();
+    }
     unawaited(_videoCallService.sendMatchMessage({'type': 'away'}));
   }
 
@@ -704,6 +845,9 @@ class _MatchScreenState extends State<MatchScreen>
     if (!_appAway) return;
     _appAway = false;
     if (!_battleLive) return;
+    // FRIEND: give the phone that kept the clock running a moment to reach
+    // us before deciding nobody is driving.
+    if (_isFriend && _isHost != true) _lastHostStateMs = _nowMs;
     unawaited(_videoCallService.sendMatchMessage({'type': 'back'}));
     _matchmakingService.sendPresence(widget.pairing.matchId);
   }
@@ -738,6 +882,12 @@ class _MatchScreenState extends State<MatchScreen>
               (_phase == _Phase.warmup &&
                   _warmupEndsAtMs > 0 &&
                   now - _warmupEndsAtMs > 5000));
+      if (stalled && _isFriend && !_appAway) {
+        // FRIEND: the driving phone went quiet - keep the clock running here.
+        _takeOverEngine();
+        _onRemotePresence();
+        return;
+      }
       if (stalled != _hostStalled) {
         _hostStalled = stalled;
         _onRemotePresence();
@@ -752,7 +902,9 @@ class _MatchScreenState extends State<MatchScreen>
 
   void _markBattleStartedOnce() {
     _ensureRecording();
-    if (_battleStartSent || widget.pairing.mode != 'ranked') return;
+    // Friend too: the stamp is what lets a dropped friend rejoin mid-battle
+    // (and stops a leave from ending it) - see leaveOutcome on the server.
+    if (_battleStartSent || !_tracksPresence) return;
     _battleStartSent = true;
     unawaited(_matchmakingService.markBattleStarted(widget.pairing.matchId));
   }
@@ -762,6 +914,19 @@ class _MatchScreenState extends State<MatchScreen>
   /// their own heartbeat is genuinely stale, so a blip (app still alive) is
   /// refused and we just keep waiting.
   void _onRemotePresence() {
+    if (_isFriend) {
+      // FRIEND: no forfeit, no overlay - the battle keeps going. Just a small
+      // "<name> dropped" pill while they are gone.
+      final dropped =
+          mounted &&
+          !_violationEnded &&
+          (_phase == _Phase.warmup || _phase == _Phase.battle) &&
+          _opponentGone;
+      if (mounted && dropped != _opponentDropped) {
+        setState(() => _opponentDropped = dropped);
+      }
+      return;
+    }
     if (widget.pairing.mode != 'ranked') return;
     if (!mounted || _phase == _Phase.verdict || _violationEnded) {
       _forfeitTimer?.cancel();
@@ -846,6 +1011,11 @@ class _MatchScreenState extends State<MatchScreen>
         return;
       }
       _opponentAway = true;
+      // FRIEND: the driving phone handed the engine over as it went - pick
+      // it up now so the clock never pauses.
+      if (_isFriend && _phase == _Phase.battle && _isHost == false) {
+        _takeOverEngine();
+      }
       _onRemotePresence();
       return;
     }
@@ -903,11 +1073,21 @@ class _MatchScreenState extends State<MatchScreen>
       _showStealFlash();
       return;
     }
-    if (t == 'ms_state' && _isHost != true) {
+    if (t == 'ms_state' && (_isHost != true || _isFriend)) {
       final s = message['s'];
       if (s is Map) {
+        final incoming = MainStageBattleState.fromMap(
+          Map<String, dynamic>.from(s),
+        );
+        if (_isHost == true) {
+          // FRIEND: both phones drove for a moment (a signal gap, or a
+          // rejoin). Keep the further-along battle; the other one follows.
+          if (!_shouldYieldTo(incoming)) return;
+          _relinquishEngine();
+        }
+        _rejoinFallback?.cancel();
         _lastHostStateMs = _nowMs;
-        _battle = MainStageBattleState.fromMap(Map<String, dynamic>.from(s));
+        _battle = incoming;
         if (_phase != _Phase.battle && !_battle!.isOver) {
           setState(() => _phase = _Phase.battle);
           _markBattleStartedOnce();
@@ -1033,6 +1213,9 @@ class _MatchScreenState extends State<MatchScreen>
   /// the amateur base: 30s each, yield-only, coin-flip first.
   Future<void> _openEngine() async {
     if (_engineStarted || _phase == _Phase.verdict) return;
+    // FRIEND: the other phone's battle reached us first - follow it rather
+    // than open a second one.
+    if (_isHost != true || _battle != null) return;
     _engineStarted = true;
 
     Map<String, int>? steals;
@@ -1070,6 +1253,10 @@ class _MatchScreenState extends State<MatchScreen>
       // Base format.
     }
     if (!mounted || _violationEnded) return;
+    if (_isHost != true || _battle != null) {
+      _engineStarted = false; // the other phone opened it meanwhile
+      return;
+    }
 
     // Who takes the floor first, honouring BOTH abilities: Go First claims the
     // first slot; Go Second claims the second slot (i.e. hands the opponent
@@ -1084,7 +1271,11 @@ class _MatchScreenState extends State<MatchScreen>
     } else if (oppWantsFirst && !meWantsFirst) {
       firstFloor = _oppFirebaseUid;
     } else {
-      firstFloor = _hostGoesFirst() ? _myFirebaseUid : _oppFirebaseUid;
+      // From the ELECTED host's side, so the flip is the same when a friend
+      // battle's guest has to open it (the host dropped in the countdown).
+      firstFloor = _electedHost == _hostGoesFirst()
+          ? _myFirebaseUid
+          : _oppFirebaseUid;
     }
 
     var b = MainStageBattleState.create(
@@ -1099,10 +1290,7 @@ class _MatchScreenState extends State<MatchScreen>
     if (mounted) setState(() => _phase = _Phase.battle);
     _markBattleStartedOnce();
     _afterBattleState(broadcast: true);
-    _battleTick = Timer.periodic(const Duration(milliseconds: 300), (_) {
-      if (_battle == null || _battle!.isOver || _violationEnded) return;
-      _hostApply(MsEvent.tick);
-    });
+    _startEngineTick();
   }
 
   /// HOST: apply an event, auto-start the holder's talk clock (V1 keeps talk
@@ -1168,8 +1356,10 @@ class _MatchScreenState extends State<MatchScreen>
     _videoCallService.muteLocalAudio(b.mutedPlayer == _myFirebaseUid);
     if (broadcast && _isHost == true) {
       _videoCallService.sendMatchMessage({'t': 'ms_state', 's': b.toMap()});
-      _turnLog.record(b, _nowMs);
     }
+    // Every phone logs (only changes are kept), so a friend battle whose
+    // engine moved phones still has the whole clock for the clip.
+    _turnLog.record(b, _nowMs);
     _driveInterruptCue(b);
     _driveSqueeze(b);
     // THE HANDOFF (2026-11-14): every time the mic changes hands, flash
@@ -1388,7 +1578,23 @@ class _MatchScreenState extends State<MatchScreen>
     final status = data?['status'] as String?;
     const terminal = {'completed', 'abandoned', 'disqualified'};
     if (status == null || !terminal.contains(status)) return;
-    if (_phase == _Phase.verdict || _violationEnded) return;
+    if (_violationEnded) return;
+    // RANKED forfeit: the opponent claimed it because THIS player left (or
+    // dropped past the grace). Checked even once the verdict is showing - a
+    // returning phone can reach its own verdict before this lands - so the
+    // leaver is told the truth (a loss), never "your battle is with the
+    // crowd".
+    final forfeitWinner = data?['forfeitWinnerId'] as String?;
+    if (status == 'completed' && forfeitWinner != null) {
+      final won = forfeitWinner == _myFirebaseUid;
+      if (won != _wonByForfeit || won == _lostByForfeit) {
+        setState(() {
+          _wonByForfeit = won;
+          _lostByForfeit = !won;
+        });
+      }
+    }
+    if (_phase == _Phase.verdict) return;
     // If the opponent left the battle, say so on the verdict screen rather
     // than "Good battle. Run it back?" - they didn't finish a battle, the
     // other person bailed.
@@ -1418,6 +1624,7 @@ class _MatchScreenState extends State<MatchScreen>
     if (_phase == _Phase.verdict || _violationEnded) return;
     _ticker?.cancel();
     _battleTick?.cancel();
+    _rejoinFallback?.cancel();
     _battleHeartbeat?.cancel();
     _forfeitTimer?.cancel();
     _hostWatchdog?.cancel();
@@ -1627,6 +1834,7 @@ class _MatchScreenState extends State<MatchScreen>
     _flashTimer?.cancel();
     _squeeze.dispose();
     _battleTick?.cancel();
+    _rejoinFallback?.cancel();
     _skipResend?.cancel();
     _splatTimer?.cancel();
     _stealTimer?.cancel();
@@ -1674,6 +1882,26 @@ class _MatchScreenState extends State<MatchScreen>
           elevation: 0,
           scrolledUnderElevation: 0,
           automaticallyImplyLeading: canLeaveFreely,
+          // Report / block on the end screens (Apple 1.2). Blocking from the
+          // verdict goes Home, so no rematch is offered to them. (During the
+          // battle the same button sits under the self-view instead.)
+          actions: [
+            if (_phase == _Phase.verdict || _violationEnded)
+              ReportBlockButton(
+                people: [
+                  (
+                    uid: widget.pairing.opponentId,
+                    name: _oppName ?? 'your opponent',
+                  ),
+                ],
+                matchId: widget.pairing.matchId,
+                onBlocked: (_) {
+                  if (mounted) {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                  }
+                },
+              ),
+          ],
         ),
         body: _error != null
             ? Center(
@@ -1701,13 +1929,13 @@ class _MatchScreenState extends State<MatchScreen>
       builder: (ctx) => NeonDialog(
         title: const Text('Leave the match?'),
         content: Text(
-          // "your opponent keeps going without you" was confusing - a 1v1
-          // roast has nothing to continue solo. Friend battles carry no
-          // penalty at all (not scored, not recorded).
+          // FRIEND (2026-12-17): leaving no longer ends it - the clock keeps
+          // running and they can jump back in from Home. No penalty either
+          // way; if both leave it is called off.
           widget.pairing.mode == 'friend'
-              ? 'The battle is still going. Leaving now ends it - but a '
-                    'friend battle is just for fun, so there is no penalty. '
-                    'You can challenge them again any time.'
+              ? 'The battle keeps going without you - your turns just run '
+                    'out. Jump back in from Home any time before it ends. '
+                    'No penalty, and if you both leave it is called off.'
               : 'The battle is still going. If you leave now it can count '
                     'as a loss.',
         ),
@@ -1724,6 +1952,15 @@ class _MatchScreenState extends State<MatchScreen>
       ),
     );
     final leaving = result ?? false;
+    // FRIEND: the battle goes on without us - hand the clock to the other
+    // phone right away instead of leaving it frozen until it notices.
+    if (leaving && _isFriend && _battleLive && _phase == _Phase.battle) {
+      if (_isHost == true) {
+        _hostApply(MsEvent.tick);
+        _relinquishEngine();
+      }
+      unawaited(_videoCallService.sendMatchMessage({'type': 'away'}));
+    }
     // Tell the server we left. One leaving keeps the match alive (the other
     // can stay or rejoin); both leaving cancels it as a no-contest so it does
     // not linger as pending. Fire-and-forget: leaving must never be blocked on
@@ -1860,6 +2097,29 @@ class _MatchScreenState extends State<MatchScreen>
               holdsFloor: inBattle && _battle?.floor == _myFirebaseUid,
             ),
           ),
+        // Report / block mid-battle (Apple 1.2): a quiet icon just under the
+        // self-view, clear of the scorebug and the Done button. Blocking then
+        // asks the usual "Leave the match?" (via PopScope), never auto-leaves.
+        Positioned(
+          right: 4,
+          top:
+              MediaQuery.of(context).padding.top +
+              _kSelfViewTop +
+              _kSelfViewH +
+              4,
+          child: ReportBlockButton(
+            people: [
+              (uid: widget.pairing.opponentId, name: _oppName ?? 'opponent'),
+            ],
+            matchId: widget.pairing.matchId,
+            size: 18,
+            color: Colors.white70,
+            backdrop: true,
+            onBlocked: (_) {
+              if (mounted) Navigator.of(context).maybePop();
+            },
+          ),
+        ),
         // Mic cut off (e.g. a Bluetooth headset took the audio). The service
         // keeps retrying on its own; this tells the player they're silent.
         ValueListenableBuilder<bool>(
@@ -1904,6 +2164,15 @@ class _MatchScreenState extends State<MatchScreen>
         // Opponent's video dropped - settling rather than frozen-and-broken.
         if (_opponentDisconnecting)
           Positioned.fill(child: _buildDisconnectOverlay()),
+        // FRIEND: they dropped, the battle goes on. Small and out of the way;
+        // clears the moment they are back.
+        if (_opponentDropped && (_phase == _Phase.warmup || inBattle))
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: MediaQuery.of(context).padding.bottom + 140,
+            child: IgnorePointer(child: Center(child: _buildDroppedPill())),
+          ),
       ],
     );
   }
@@ -1953,6 +2222,40 @@ class _MatchScreenState extends State<MatchScreen>
                   color: Colors.black,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// FRIEND: "NAME dropped - the clock keeps running".
+  Widget _buildDroppedPill() {
+    final name = _oppName ?? 'Your friend';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_off_rounded, size: 16, color: Colors.white70),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                '$name dropped — the clock keeps running',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -2160,7 +2463,12 @@ class _MatchScreenState extends State<MatchScreen>
                     '${_settings.roundLengthSeconds} seconds a turn. Stop '
                     'talking and the mic passes.',
                   ),
-                  _ruleLine(3, 'The crowd picks the winner.'),
+                  _ruleLine(
+                    3,
+                    _isPrivate
+                        ? 'Private battle. No judges, just for fun.'
+                        : 'The crowd picks the winner.',
+                  ),
                 ],
               ),
             ),
@@ -2425,8 +2733,10 @@ class _MatchScreenState extends State<MatchScreen>
       }
 
       // Nobody's waiting yet - send mine and poll for them to take it up.
+      // A rematch of a private battle stays private.
       await fns.httpsCallable('challengeFriend').call<Map<String, dynamic>>({
         'toUid': oppId,
+        if (_isPrivate) 'private': true,
       });
       if (!mounted) return;
       setState(() {
@@ -2523,7 +2833,8 @@ class _MatchScreenState extends State<MatchScreen>
     // a friend scrimmage, a forfeit win, or a no-contest - those keep the
     // shared Back-to-home button at the bottom, while this case puts Home on
     // top (most people just want out) with Vote below it.
-    final isStandardRanked = !isFriend && !_wonByForfeit && !_noContest;
+    final isStandardRanked =
+        !isFriend && !_wonByForfeit && !_lostByForfeit && !_noContest;
     final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
@@ -2536,6 +2847,8 @@ class _MatchScreenState extends State<MatchScreen>
             Text(
               _wonByForfeit
                   ? 'You win!'
+                  : _lostByForfeit
+                  ? 'You left the battle'
                   : _noContest
                   ? 'No contest'
                   : _opponentLeft
@@ -2546,9 +2859,16 @@ class _MatchScreenState extends State<MatchScreen>
             const SizedBox(height: 12),
             if (isFriend) ...[
               Text(
-                _opponentLeft
+                _noContest
+                    // Both of you left mid-battle (or it ended in the
+                    // countdown): called off, nobody won.
+                    ? 'This battle was called off - nobody wins and nothing '
+                          'counts. Run it back?'
+                    : _opponentLeft
                     ? 'They bailed on the battle. No harm - want to run it '
                           'back?'
+                    : _isPrivate
+                    ? 'Private battle - no judges. GG! Run it back?'
                     : 'Good battle. The crowd judges it now, and we will tell '
                           'you both who won. Run it back?',
                 textAlign: TextAlign.center,
@@ -2597,6 +2917,14 @@ class _MatchScreenState extends State<MatchScreen>
               const Text(
                 'Your opponent left the battle, so the win is yours. '
                 'The rating has already been settled.',
+                textAlign: TextAlign.center,
+              ),
+            ] else if (_lostByForfeit) ...[
+              // THIS player left (or dropped past the grace) mid-battle and the
+              // opponent claimed it - already settled, no crowd vote.
+              const Text(
+                'You left mid-battle, so it counts as a loss. The rating has '
+                'already been settled - no crowd vote on this one.',
                 textAlign: TextAlign.center,
               ),
             ] else if (_noContest) ...[

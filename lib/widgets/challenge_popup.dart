@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/friends/challenge_screen.dart' show startChallengeMatch;
 import 'incoming_challenge_card.dart';
+import 'report_block_menu.dart' show blockPlayer;
 
 /// THE INCOMING-CHALLENGE POP-UP (2026-11-11, developer's call).
 ///
@@ -76,7 +77,11 @@ class ChallengePopup {
       },
     );
     if (matchId == null || !context.mounted) return false;
-    await startChallengeMatch(context, matchId);
+    await startChallengeMatch(
+      context,
+      matchId,
+      isPrivate: challenge['private'] == true,
+    );
     return true;
   }
 }
@@ -118,6 +123,29 @@ class _ChallengeDialogState extends State<_ChallengeDialog> {
     }
   }
 
+  /// Block the challenger, decline this challenge (best-effort) and close.
+  Future<void> _block() async {
+    if (_busy) return;
+    final ok = await blockPlayer(
+      context,
+      widget.challenge['fromUid'] as String,
+      '${widget.challenge['fromUsername']}',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('respondToChallenge')
+          .call<Map<String, dynamic>>({
+            'challengeId': widget.challenge['challengeId'],
+            'accept': false,
+          });
+    } catch (_) {
+      // The block already stops anything new; this one just expires.
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -133,11 +161,15 @@ class _ChallengeDialogState extends State<_ChallengeDialog> {
                 IncomingChallengeCard(
                   fromUsername: '${widget.challenge['fromUsername']}',
                   expiresAtMs: widget.challenge['expiresAtMs'],
+                  isPrivate: widget.challenge['private'] == true,
                   busy: _busy,
                   acceptLabel: 'Accept challenge',
                   declineLabel: 'Not now',
                   onAccept: _accept,
                   onDecline: () => Navigator.of(context).pop(),
+                  onBlock: widget.challenge['fromUid'] is String
+                      ? _block
+                      : null,
                 ),
                 if (_error != null)
                   Padding(

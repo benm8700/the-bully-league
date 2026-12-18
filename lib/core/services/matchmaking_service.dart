@@ -105,6 +105,7 @@ class MatchPairing {
     this.settings = const MatchSettings(),
     this.agoraUid = 0,
     this.origin = 'live',
+    this.isPrivate = false,
   });
 
   final String matchId;
@@ -128,6 +129,10 @@ class MatchPairing {
   /// announcing a match.
   final String origin;
 
+  /// A "Keep it private" friend battle: not recorded, no judges, no verdict.
+  /// The end screen says so instead of "the crowd judges it now".
+  final bool isPrivate;
+
   factory MatchPairing.fromMap(
     Map<String, dynamic> data, {
     String? fallbackMode,
@@ -142,6 +147,7 @@ class MatchPairing {
       ),
       agoraUid: (data['agoraUid'] as num?)?.toInt() ?? 0,
       origin: data['origin'] as String? ?? 'live',
+      isPrivate: data['private'] == true,
     );
   }
 }

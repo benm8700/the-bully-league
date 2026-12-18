@@ -22,6 +22,8 @@ class IncomingChallengeCard extends StatelessWidget {
     this.busy = false,
     this.acceptLabel = 'Accept',
     this.declineLabel = 'Decline',
+    this.onBlock,
+    this.isPrivate = false,
   });
 
   final String fromUsername;
@@ -31,6 +33,14 @@ class IncomingChallengeCard extends StatelessWidget {
   final bool busy;
   final String acceptLabel;
   final String declineLabel;
+
+  /// A "Keep it private" challenge: shows a small PRIVATE tag (no recording,
+  /// no judges) so the recipient knows before tapping Accept.
+  final bool isPrivate;
+
+  /// A small "Block" beside Decline (Apple 1.2: a stranger must not be able
+  /// to re-challenge you every hour). Hidden when null.
+  final VoidCallback? onBlock;
 
   static const _pink = Color(0xFFFF2E7E);
   static const _blue = Color(0xFF3D7BFF);
@@ -89,6 +99,10 @@ class IncomingChallengeCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (isPrivate) ...[
+                  const SizedBox(width: 6),
+                  const PrivateChallengeTag(),
+                ],
                 const SizedBox(width: 8),
                 const Spacer(),
                 _pill(
@@ -126,7 +140,9 @@ class IncomingChallengeCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'wants to roast you. Strangers pick the winner.',
+              isPrivate
+                  ? 'wants to roast you. Private: no recording, no judges.'
+                  : 'wants to roast you. Strangers pick the winner.',
               style: TextStyle(
                 fontFamily: p.display,
                 color: Colors.white.withValues(alpha: 0.7),
@@ -142,25 +158,38 @@ class IncomingChallengeCard extends StatelessWidget {
               onPressed: onAccept,
             ),
             const SizedBox(height: 2),
-            Center(
-              child: TextButton(
-                onPressed: busy ? null : onDecline,
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.white60,
-                  textStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                  ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: busy ? null : onDecline,
+                  style: _quiet,
+                  child: Text(declineLabel),
                 ),
-                child: Text(declineLabel),
-              ),
+                if (onBlock != null) ...[
+                  const Text('·', style: TextStyle(color: Colors.white38)),
+                  TextButton(
+                    onPressed: busy ? null : onBlock,
+                    style: _quiet,
+                    child: const Text('Block'),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
       ),
     );
   }
+
+  static final _quiet = TextButton.styleFrom(
+    foregroundColor: Colors.white60,
+    textStyle: const TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.6,
+    ),
+  );
 
   static Widget _pill({required Widget child, required Color color}) {
     return Container(
@@ -187,6 +216,7 @@ class IncomingChallengeStrip extends StatelessWidget {
     required this.onAccept,
     required this.onOpen,
     this.busy = false,
+    this.isPrivate = false,
   });
 
   final String fromUsername;
@@ -194,6 +224,9 @@ class IncomingChallengeStrip extends StatelessWidget {
   final VoidCallback onAccept;
   final VoidCallback onOpen;
   final bool busy;
+
+  /// Shows the small PRIVATE tag beside the countdown.
+  final bool isPrivate;
 
   static const _pink = Color(0xFFFF2E7E);
   static const _blue = Color(0xFF3D7BFF);
@@ -246,13 +279,22 @@ class IncomingChallengeStrip extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 14),
                       ),
-                      ExpiryCountdown(
-                        expiresAtMs: expiresAtMs,
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ExpiryCountdown(
+                            expiresAtMs: expiresAtMs,
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (isPrivate) ...[
+                            const SizedBox(width: 6),
+                            const PrivateChallengeTag(),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -426,6 +468,42 @@ class NeonAlertStrip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The small "PRIVATE" tag on an incoming "Keep it private" challenge (card
+/// and Home strip): not recorded, no judges.
+class PrivateChallengeTag extends StatelessWidget {
+  const PrivateChallengeTag({super.key});
+
+  static const _violet = Color(0xFF8E9BFF);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: _violet.withValues(alpha: 0.12),
+        border: Border.all(color: _violet.withValues(alpha: 0.45)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.lock_rounded, size: 11, color: _violet),
+          SizedBox(width: 3),
+          Text(
+            'PRIVATE',
+            style: TextStyle(
+              color: _violet,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+            ),
+          ),
+        ],
       ),
     );
   }

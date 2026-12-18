@@ -10,7 +10,7 @@ import '../../theme/house_theme.dart';
 import '../../widgets/belt_flair.dart';
 import '../../widgets/emoji_stats_card.dart';
 import '../../widgets/social_links_section.dart';
-import '../moderation/report_screen.dart';
+import '../../widgets/report_block_menu.dart';
 import '../../widgets/follow_button.dart';
 import '../../widgets/home/rank_badges.dart';
 import '../../widgets/looping_video.dart';
@@ -73,25 +73,13 @@ class PerformerProfileScreen extends StatelessWidget {
           // trigger-happy reports. Mirrors the feed's report discipline and
           // keeps Apple 1.2 flagging reachable on this surface too. Never on
           // your own profile.
+          // Report AND Block (2026-12-17): a stranger who found you here
+          // should be one tap from never reaching you again.
           if (!isMe)
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert),
-              tooltip: 'More',
-              onSelected: (v) {
-                if (v == 'report') {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ReportScreen(reportedUserId: uid),
-                    ),
-                  );
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'report',
-                  child: Text('Report this player'),
-                ),
-              ],
+            ReportBlockButton(
+              people: [(uid: uid, name: seedUsername ?? 'this player')],
+              icon: Icons.more_vert,
+              size: 24,
             ),
         ],
       ),

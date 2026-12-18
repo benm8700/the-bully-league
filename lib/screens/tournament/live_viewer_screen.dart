@@ -17,6 +17,7 @@ import '../../widgets/follow_button.dart';
 import '../../widgets/live_cheer_overlay.dart';
 import '../../widgets/live_reaction_panel.dart';
 import '../../widgets/match/watch_strip.dart';
+import '../../widgets/report_block_menu.dart';
 import '../profile/performer_profile_screen.dart';
 
 /// Watching a live tournament battle.
@@ -267,6 +268,15 @@ class _LiveViewerScreenState extends State<LiveViewerScreen>
                 ],
               ),
             ),
+          // Report / block either player (Apple 1.2), tucked in the bar.
+          if (_player1Id != null && _player2Id != null)
+            ReportBlockButton(
+              people: [
+                (uid: _player1Id!, name: _player1Name),
+                (uid: _player2Id!, name: _player2Name),
+              ],
+              matchId: widget.matchId,
+            ),
         ],
         // Named so a viewer scrolling back knows which battle this is.
         bottom: widget.subtitle == null
@@ -312,10 +322,30 @@ class _LiveViewerScreenState extends State<LiveViewerScreen>
                 // stops the match audio - the leak the live test hit). The
                 // winner is the judge panel's call, so there is no ballot -
                 // but the crowd can still react (emoji + crowd favourite).
-                if (completed && !_watchStopped) {
+                // Called off (no contest: both players left, someone left in
+                // the countdown, a content stop) - it will never complete, so
+                // say so instead of "waiting" forever.
+                final status = snap.data?.data()?['status'] as String?;
+                final cancelled =
+                    status == 'abandoned' || status == 'disqualified';
+                if ((completed || cancelled) && !_watchStopped) {
                   _watchStopped = true;
                   WidgetsBinding.instance.addPostFrameCallback(
                     (_) => _spectator.stopWatching(),
+                  );
+                }
+                if (cancelled) return const _BattleCancelled();
+                // Won by forfeit (the other player left mid-battle): already
+                // settled, so there is nothing for the crowd to judge.
+                final forfeitWinnerId =
+                    snap.data?.data()?['forfeitWinnerId'] as String?;
+                if (completed && forfeitWinnerId != null) {
+                  return _ForfeitOver(
+                    winnerName: forfeitWinnerId == _player1Id
+                        ? _player1Name
+                        : forfeitWinnerId == _player2Id
+                        ? _player2Name
+                        : null,
                   );
                 }
                 if (completed) {
@@ -774,6 +804,83 @@ class _BattleWaitingState extends State<_BattleWaiting> {
                   valueColor: AlwaysStoppedAnimation(gold),
                 ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown to live watchers when the battle was called off (no contest) - it
+/// will never finish, so they are not left on "waiting".
+class _BattleCancelled extends StatelessWidget {
+  const _BattleCancelled();
+
+  @override
+  Widget build(BuildContext context) {
+    return const _WatchEnded(
+      title: 'No contest',
+      body:
+          'This battle was cancelled before it finished, so nobody wins '
+          'and there is nothing to judge.',
+    );
+  }
+}
+
+/// Shown to live watchers when one player left mid-battle and the other took
+/// it by forfeit - settled already, no crowd vote.
+class _ForfeitOver extends StatelessWidget {
+  const _ForfeitOver({this.winnerName});
+
+  final String? winnerName;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = winnerName;
+    return _WatchEnded(
+      title: w == null ? 'Won by forfeit' : '$w wins by forfeit',
+      body:
+          'Their opponent left the battle, so it is settled - there is '
+          'no crowd vote on this one.',
+    );
+  }
+}
+
+/// The shared "it's over" card for watchers, with a way out.
+class _WatchEnded extends StatelessWidget {
+  const _WatchEnded({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: text.headlineSmall?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: text.bodyLarge?.copyWith(color: Colors.white70),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done'),
             ),
           ],
         ),

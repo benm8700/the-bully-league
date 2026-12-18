@@ -59,6 +59,7 @@ const DENY = {
   paymentUnavailable: "payment-unavailable",
   unknownSource: "unknown-source",
   contentBlocked: "content-blocked",
+  privateBattle: "private-battle",
 };
 
 async function readClipPointsPrice(db = getFirestore()) {
@@ -126,6 +127,11 @@ function resolveClipGrant({user, match, uid, source, price, entitlement,
     // somebody might fixate on a specific person.
     return {allowed: false, reason: DENY.notParticipant,
       message: "You can only get clips of your own battles."};
+  }
+  if (match.private === true) {
+    // "Keep it private" means nothing was recorded, so there is no clip.
+    return {allowed: false, reason: DENY.privateBattle,
+      message: "That was a private battle, so there's no clip."};
   }
   if (isContentBlocked(match)) {
     // A battle flagged for inappropriate content (nudity/explicit acts) has

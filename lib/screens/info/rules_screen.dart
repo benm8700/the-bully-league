@@ -83,8 +83,9 @@ class RulesScreen extends StatelessWidget {
                 'going for the throat - that is the whole point, and it is all '
                 'fair game. What is NOT: hate or targeted harassment that '
                 'is not in service of the joke, and anything explicit on '
-                'camera. If someone crosses that line, report them - the '
-                'report button is on every battle.',
+                'camera. If someone crosses that line, report or block them '
+                'from the battle screen, their profile, a challenge or '
+                'My Battles. Blocking is private: they are never told.',
           ),
           const _Rule(
             icon: Icons.movie_outlined,

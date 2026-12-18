@@ -182,6 +182,14 @@ async function finalizeMatch(matchId, {force = false} = {}) {
     return {skipped: "not-completed"};
   }
 
+  // A PRIVATE friend battle (2026-12-17) has no judges: done, no verdict,
+  // no "the crowd picked" push. completeMatch already marks it finalized;
+  // this is the backstop so a sweep can never tally or retry one.
+  if (match.private === true) {
+    await matchRef.update({voteFinalized: true, winnerId: null});
+    return {skipped: "private"};
+  }
+
   if (match.mode === "exhibition") {
     // Exhibition is never judged: a stakes-free warm-up. Mark finalized so the
     // sweep stops reconsidering it; there is nothing to tally.

@@ -128,6 +128,14 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
   Timer? _micSampler;
   bool _cantHear = false;
 
+  /// A loud room (a bar, a party) can keep the check from ever passing -
+  /// it fails "Too noisy" or the raised bar can't be beaten. After this long
+  /// on the check without passing, offer "Continue anyway" so nobody is
+  /// stranded one step short of a battle. The normal pass path is unchanged.
+  static const _continueAnywayAfter = Duration(seconds: 20);
+  Timer? _continueAnywayTimer;
+  bool _offerContinueAnyway = false;
+
   // --- Steadiness (non-blocking indicator) ---
   final SteadinessMonitor _steadiness = SteadinessMonitor();
   StreamSubscription<AccelerometerEvent>? _accelSub;
@@ -263,6 +271,11 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
     _cantHearTimer = Timer(const Duration(seconds: 8), () {
       if (mounted && !_micVerified) setState(() => _cantHear = true);
     });
+    _continueAnywayTimer = Timer(_continueAnywayAfter, () {
+      if (mounted && !_micVerified) {
+        setState(() => _offerContinueAnyway = true);
+      }
+    });
     // Sensor + frame errors must never break the check - a failed sensor
     // just leaves its indicator neutral, which is harmless.
     _accelSub = accelerometerEventStream(
@@ -334,6 +347,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
   void dispose() {
     _advanceTimer?.cancel();
     _cantHearTimer?.cancel();
+    _continueAnywayTimer?.cancel();
     _accelSub?.cancel();
     _frameSub?.cancel();
     _micSampler?.cancel();
@@ -354,6 +368,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
     setState(() => _navigating = true);
     _advanceTimer?.cancel();
     _cantHearTimer?.cancel();
+    _continueAnywayTimer?.cancel();
     _accelSub?.cancel();
     _frameSub?.cancel();
     _micSampler?.cancel();
@@ -547,6 +562,20 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                     ),
+                  ),
+                ],
+                if (_offerContinueAnyway && !_micVerified) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Loud room? You can carry on - your opponent will hear '
+                    'the noise too, so get as close to quiet as you can.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 6),
+                  OutlinedButton(
+                    onPressed: _navigating ? null : _onReady,
+                    child: const Text('Continue anyway'),
                   ),
                 ],
                 if (kDebugMode && !_micVerified)

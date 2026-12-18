@@ -857,7 +857,11 @@ class _IncomingChallengeBannerState extends State<_IncomingChallengeBanner>
         _challenge = null; // clear it - it's answered
       });
       if (matchId != null) {
-        await startChallengeMatch(context, matchId);
+        await startChallengeMatch(
+          context,
+          matchId,
+          isPrivate: r.data['private'] == true,
+        );
         if (mounted) _load();
       }
     } on FirebaseFunctionsException catch (e) {
@@ -879,6 +883,7 @@ class _IncomingChallengeBannerState extends State<_IncomingChallengeBanner>
       child: IncomingChallengeStrip(
         fromUsername: '${challenge['fromUsername']}',
         expiresAtMs: challenge['expiresAtMs'],
+        isPrivate: challenge['private'] == true,
         busy: _busy,
         onAccept: _accept,
         onOpen: () => ChallengePopup.show(context, challenge),

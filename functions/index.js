@@ -170,11 +170,15 @@ exports.castVote = onCall({secrets: [turnstileSecret]}, async (request) => {
       throw new HttpsError(
           "failed-precondition",
           "No active voting session. Complete the CAPTCHA to start one.",
+          // Machine-readable so the app can re-verify and retry silently
+          // when a session lapses mid-run (20-minute TTL / 25-vote budget).
+          {reason: "no-session"},
       );
     }
     const turnstileOk = await verifyTurnstileToken(turnstileToken, turnstileSecret.value());
     if (!turnstileOk) {
-      throw new HttpsError("permission-denied", "Turnstile verification failed.");
+      throw new HttpsError("permission-denied", "Turnstile verification failed.",
+          {reason: "captcha-failed"});
     }
   }
 
@@ -208,6 +212,11 @@ exports.castVote = onCall({secrets: [turnstileSecret]}, async (request) => {
           "This match is still in progress." :
           "This match didn't finish, so there's nothing to vote on.",
     );
+  }
+  // A PRIVATE friend battle ("Keep it private") has no judges, ever.
+  if (match.private === true) {
+    throw new HttpsError("failed-precondition",
+        "This was a private battle, so there's nothing to vote on.");
   }
 
   if (voterId === match.player1Id || voterId === match.player2Id) {
@@ -782,6 +791,23 @@ exports.releaseUnansweredChallenges = onSchedule("every 2 minutes", async () => 
     }
   } catch (err) {
     console.error("releaseUnansweredChallenges failed:", err);
+  }
+});
+
+/**
+ * Calls off friend battles that BOTH players have left mid-battle (no
+ * contest, never a loss). One player gone keeps the battle running - see
+ * friendBattleBothGone in functions/matchmaking.js.
+ */
+exports.sweepAbandonedFriendBattles = onSchedule("every 1 minutes", async () => {
+  const {sweepAbandonedFriendBattles} = require("./matchmaking");
+  try {
+    const result = await sweepAbandonedFriendBattles();
+    if (result.cancelled.length > 0) {
+      console.log("sweepAbandonedFriendBattles:", JSON.stringify(result));
+    }
+  } catch (err) {
+    console.error("sweepAbandonedFriendBattles failed:", err);
   }
 });
 
@@ -1649,3 +1675,6 @@ exports.claimPushToken = require("./notifications").claimPushToken;
 // Wipes a gauntlet's lobby chat the moment it ends (completed or cancelled),
 // so a night's chat never outlives the night. See functions/lobby.js.
 exports.onGauntletEnded = require("./lobby").onGauntletEnded;
+
+// Admin-only account deletion via adminAccountDeletions/{uid} (see adminDeletion.js).
+exports.onAdminAccountDeletion = require("./adminDeletion").onAdminAccountDeletion;

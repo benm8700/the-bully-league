@@ -80,7 +80,7 @@ class _ReportScreenState extends State<ReportScreen> {
     });
     try {
       await FirebaseFirestore.instance.collection('reports').add({
-        'reporterId': FirebaseAuth.instance.currentUser!.uid,
+        'reporterId': FirebaseAuth.instance.currentUser?.uid,
         'reportedUserId': widget.reportedUserId,
         'matchId': widget.matchId,
         'reason': _selectedReason!.value,
@@ -94,9 +94,15 @@ class _ReportScreenState extends State<ReportScreen> {
               'Report submitted. Thanks for helping keep things fair.',
         );
       }
-    } catch (e) {
+    } catch (_) {
+      // Never a raw FirebaseException on a safety screen - just a plain
+      // retry message (the form stays filled in).
       if (mounted) {
-        setState(() => _resultMessage = 'Failed to submit report: $e');
+        setState(
+          () => _resultMessage =
+              "Couldn't send your report. Check your connection and try "
+              'again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _submitting = false);

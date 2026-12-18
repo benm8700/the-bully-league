@@ -13,6 +13,7 @@ import '../../widgets/match/loadout_panel.dart';
 import 'match_screen.dart';
 import 'matchmaking_screen.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../widgets/report_block_menu.dart';
 
 /// Pre-match bio reveal (CLAUDE.md's "Pre-match bio reveal" decision).
 ///
@@ -236,7 +237,11 @@ class _BioRevealScreenState extends State<BioRevealScreen> {
 
       final ready =
           (data['readyPlayerIds'] as List?)?.cast<String>() ?? const [];
-      if (ready.length >= 2 && !_bothReady) {
+      // A FRIEND battle already under way (rejoining from Home after a drop):
+      // straight back in, wherever the clock is - no second reveal.
+      final friendUnderway =
+          widget.pairing.mode == 'friend' && data['battleStartedAt'] != null;
+      if ((ready.length >= 2 || friendUnderway) && !_bothReady) {
         setState(() => _bothReady = true);
         _goToMatch();
         return;
@@ -462,6 +467,24 @@ class _BioRevealScreenState extends State<BioRevealScreen> {
                   tooltip: 'Leave match',
                   onPressed: _confirmCancel,
                 ),
+          // Report / block before the battle (Apple 1.2). Blocking here
+          // cancels this pairing (pre-battle, so no penalty) and goes Home.
+          actions: [
+            ReportBlockButton(
+              people: [
+                (
+                  uid: widget.pairing.opponentId,
+                  name: _opponent?['username'] as String? ?? 'your opponent',
+                ),
+              ],
+              matchId: widget.pairing.matchId,
+              onBlocked: (_) {
+                if (!mounted || _endedReason != null) return;
+                unawaited(_service.cancelPendingMatch(widget.pairing.matchId));
+                _leaveToHome();
+              },
+            ),
+          ],
         ),
         body: _endedReason != null ? _buildEndedUi() : _buildRevealUi(),
       ),

@@ -1,5 +1,6 @@
 import '../../widgets/incoming_challenge_card.dart';
 import '../../widgets/neon_action_button.dart';
+import '../../widgets/report_block_menu.dart' show blockPlayer;
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -55,6 +56,10 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
   String? _error;
   String? _sent;
   Timer? _poll;
+
+  /// "Keep it private": applies to every challenge sent from this screen
+  /// (typed, text invite, contacts, recent chips). Off by default.
+  bool _private = false;
 
   @override
   void initState() {
@@ -138,13 +143,15 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
     try {
       final r = await FirebaseFunctions.instance
           .httpsCallable('challengeFriend')
-          .call<Map<String, dynamic>>(
-            looksPhone
-                ? {'phone': input}
-                : input.contains('@')
-                ? {'email': input}
-                : {'username': input},
-          );
+          .call<Map<String, dynamic>>({
+            if (looksPhone)
+              'phone': input
+            else if (input.contains('@'))
+              'email': input
+            else
+              'username': input,
+            if (_private) 'private': true,
+          });
       if (!mounted) return;
       // No account on that number yet - fire an SMS invite; the challenge is
       // stashed and auto-delivered when they sign up with that number.
@@ -240,7 +247,10 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
     try {
       await FirebaseFunctions.instance
           .httpsCallable('challengeFriend')
-          .call<Map<String, dynamic>>({'toUid': uid});
+          .call<Map<String, dynamic>>({
+            'toUid': uid,
+            if (_private) 'private': true,
+          });
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -307,7 +317,11 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
       if (!mounted) return;
       setState(() => _busy = false);
       if (accept && r.data['matchId'] != null) {
-        await startChallengeMatch(context, r.data['matchId'] as String);
+        await startChallengeMatch(
+          context,
+          r.data['matchId'] as String,
+          isPrivate: r.data['private'] == true,
+        );
       } else {
         await _load();
       }
@@ -320,12 +334,23 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
     }
   }
 
+  /// Block the challenger, then decline their challenge so it disappears
+  /// now (blocking alone stops future ones; this one is already out).
+  Future<void> _block(Map<String, dynamic> c) async {
+    final ok = await blockPlayer(
+      context,
+      c['fromUid'] as String,
+      '${c['fromUsername']}',
+    );
+    if (ok && mounted) await _respond(c['challengeId'] as String, false);
+  }
+
   /// Takes the CHALLENGER into the match their opponent just accepted.
   /// Polling is paused for the duration so it does not fire uselessly under
   /// the match route, and resumed on return in case another is waiting.
-  Future<void> _startAccepted(String matchId) async {
+  Future<void> _startAccepted(String matchId, {bool? isPrivate}) async {
     _poll?.cancel();
-    await startChallengeMatch(context, matchId);
+    await startChallengeMatch(context, matchId, isPrivate: isPrivate);
     if (!mounted) return;
     _poll = Timer.periodic(const Duration(seconds: 4), (_) {
       if (mounted) _load();
@@ -379,7 +404,12 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                         subtitle: 'They are ready right now',
                         pillLabel: 'Battle now',
                         onTap: () {
-                          if (!_busy) _startAccepted(c['matchId'] as String);
+                          if (!_busy) {
+                            _startAccepted(
+                              c['matchId'] as String,
+                              isPrivate: c['private'] == true,
+                            );
+                          }
                         },
                       ),
                     ),
@@ -395,12 +425,16 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                       child: IncomingChallengeCard(
                         fromUsername: '${c['fromUsername']}',
                         expiresAtMs: c['expiresAtMs'],
+                        isPrivate: c['private'] == true,
                         busy: _busy,
                         onAccept: () =>
                             _respond(c['challengeId'] as String, true),
                         onDecline: () =>
                             _respond(c['challengeId'] as String, false),
                         declineLabel: 'No thanks',
+                        onBlock: c['fromUid'] is String
+                            ? () => _block(c)
+                            : null,
                       ),
                     ),
                   ),
@@ -423,7 +457,28 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   'who won. It never touches your rank.',
                   style: text.bodySmall,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
+                // One compact row; applies to whatever is sent below.
+                SwitchListTile(
+                  value: _private,
+                  onChanged: _busy ? null : (v) => setState(() => _private = v),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: const Color(0xFFFF2E7E),
+                  secondary: Icon(
+                    _private ? Icons.lock_rounded : Icons.lock_open_rounded,
+                    size: 20,
+                    color: _private ? const Color(0xFFFF2E7E) : Colors.white54,
+                  ),
+                  title: const Text(
+                    'Keep it private',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text(
+                    'No recording, no judges. Just for fun.',
+                  ),
+                ),
+                const SizedBox(height: 8),
                 NeonActionButton(
                   label: 'Find friends from contacts',
                   icon: Icons.contacts_rounded,
@@ -570,18 +625,36 @@ String _prettyPhone(Object? raw) {
 
 /// Takes an accepted challenge straight into the camera check + battle.
 ///
-/// NO recording-consent step: friend battles are PRIVATE now (not recorded,
-/// judged or clipped - see RECORDED_MODES), so there is nothing to consent to,
-/// and dropping it also removes the extra screen people were backing out of.
-Future<void> startChallengeMatch(BuildContext context, String matchId) async {
+/// [isPrivate] is the challenge's "Keep it private" flag when the caller
+/// already knows it; null (e.g. a tapped "accepted" push) asks the server.
+Future<void> startChallengeMatch(
+  BuildContext context,
+  String matchId, {
+  bool? isPrivate,
+}) async {
+  if (isPrivate == null) {
+    try {
+      final r = await FirebaseFunctions.instance
+          .httpsCallable('getChallengeMatch')
+          .call<Map<String, dynamic>>({'matchId': matchId});
+      isPrivate = r.data['private'] == true;
+    } catch (_) {
+      isPrivate = false; // unknown: show consent, the safe default
+    }
+    if (!context.mounted) return;
+  }
   // Recording consent is BACK for friend battles (2026-11-09): they are
   // recorded again so strangers can judge them, so the same distinct
   // affirmative step every recorded battle has. No live-watch opt-in -
-  // friend battles aren't spectatable.
-  final consented = await Navigator.of(context).push<bool>(
-    MaterialPageRoute(builder: (_) => const RecordingConsentScreen()),
-  );
-  if (consented != true || !context.mounted) return;
+  // friend battles aren't spectatable. A PRIVATE battle (2026-12-17) is
+  // never recorded, so there is nothing to consent to and the step is
+  // skipped.
+  if (!isPrivate) {
+    final consented = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const RecordingConsentScreen()),
+    );
+    if (consented != true || !context.mounted) return;
+  }
   await Navigator.of(context).push(
     MaterialPageRoute(
       builder: (_) => PreMatchScreen(mode: 'friend', challengeMatchId: matchId),

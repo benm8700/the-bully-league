@@ -1,4 +1,4 @@
-const {getFirestore} = require("firebase-admin/firestore");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const {HttpsError} = require("firebase-functions/v2/https");
 
 /**
@@ -60,6 +60,8 @@ function spectateProblem({match, tournament, uid}) {
   if (uid === match.player1Id || uid === match.player2Id) {
     return "you-are-playing";
   }
+  // A private friend battle is never watchable, whatever else it says.
+  if (match.private === true) return "private-battle";
   // An everyday match BOTH players opted into being watched live (set at
   // pairing from the recording-consent opt-in). The opt-in IS the consent, so
   // no tournament is required - it just has to still be in progress.
@@ -99,6 +101,7 @@ const MESSAGES = {
   "not-a-live-event": "That tournament is not a live event.",
   "not-running": "That tournament is not running right now.",
   "already-finished": "That battle has finished. Watch the clip instead.",
+  "private-battle": "That's a private battle - nobody can watch it.",
   "no-debate-yet": "The judges haven't started their table yet.",
   "debate-over": "The verdict is already in.",
 };
@@ -249,30 +252,83 @@ async function watchLiveMatch(auth, data, appCertificate) {
   };
 }
 
+/** A ranked battle (setup + bio reveal + warmup + three rounds) is long
+ * over by this age; anything older still "pending" crashed without being
+ * settled and must not be offered as live. Generous, so a slow setup is
+ * never hidden. */
+const LIVE_MAX_AGE_MS = 45 * 60 * 1000;
+
+/** With no heartbeat yet (players still on the camera check, which doesn't
+ * beat) a match only counts as live while it is this young. */
+const LIVE_NO_HEARTBEAT_GRACE_MS = 10 * 60 * 1000;
+
+/** The battle beats every 10s and the bio reveal every 20s; a freshest
+ * heartbeat older than this means both phones have gone. */
+const LIVE_HEARTBEAT_STALE_MS = 2 * 60 * 1000;
+
+function toMillis(t) {
+  if (t == null) return 0;
+  if (typeof t === "number") return t;
+  if (typeof t.toMillis === "function") return t.toMillis();
+  if (t instanceof Date) return t.getTime();
+  return 0;
+}
+
+/**
+ * Whether an opted-in match is genuinely being battled RIGHT NOW.
+ *
+ * Pure, so the rule is testable without Firestore. The query already
+ * filters on status and recency; this re-checks both (cheap, and keeps the
+ * rule in one testable place) and adds the heartbeat test the query can't
+ * express, so a match whose phones crashed mid-battle - left `pending`
+ * forever - drops out of "Live now" within a couple of minutes.
+ */
+function isLiveNow(match, nowMs) {
+  if (!match || match.liveWatchable !== true) return false;
+  if (match.private === true) return false;
+  if (match.status !== "pending" && match.status !== "in_progress") {
+    return false;
+  }
+  const createdMs = toMillis(match.createdAt);
+  if (!createdMs || nowMs - createdMs > LIVE_MAX_AGE_MS) return false;
+  const beats = Object.values(match.lastSeenAt || {})
+      .map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  if (beats.length === 0) {
+    return nowMs - createdMs <= LIVE_NO_HEARTBEAT_GRACE_MS;
+  }
+  return nowMs - Math.max(...beats) <= LIVE_HEARTBEAT_STALE_MS;
+}
+
 /**
  * The everyday matches that are LIVE and watchable right now - i.e. both
  * players opted in (liveWatchable) and the match is still in progress. Feeds
- * the Watch tab's "Live now" row. Excludes the caller's own matches (they're
- * playing, not spectating).
+ * the Judge tab's "Live now" banner. Excludes the caller's own matches
+ * (they're playing, not spectating).
  *
- * Queries the single-field liveWatchable index and filters status in code,
- * because a finished opted-in match keeps liveWatchable=true (the field is a
- * record of consent, not of live state). Bounded by a small limit - fine at
- * beta scale; a dedicated liveNow flag cleared on completion is the scaling
- * fix if the opted-in back catalogue ever grows large.
+ * A finished opted-in match keeps liveWatchable=true (the field is a record
+ * of consent, not of live state), so the query MUST bound status and age:
+ * it used to take any 40 liveWatchable docs with no order, and once the
+ * opted-in back catalogue passed 40 the live battles silently vanished.
+ * Now: in-progress statuses only, created in the last LIVE_MAX_AGE_MS,
+ * newest first (composite index liveWatchable + status + createdAt desc),
+ * then isLiveNow drops anything whose heartbeats have gone stale.
  */
 async function getLiveWatchableMatches(auth) {
   if (!auth) throw new HttpsError("unauthenticated", "Must be signed in.");
   const db = getFirestore();
+  const nowMs = Date.now();
   const snap = await db.collection("matches")
       .where("liveWatchable", "==", true)
+      .where("status", "in", ["pending", "in_progress"])
+      .where("createdAt", ">=", Timestamp.fromMillis(nowMs - LIVE_MAX_AGE_MS))
+      .orderBy("createdAt", "desc")
       .limit(40)
       .get();
 
   const live = [];
   for (const doc of snap.docs) {
     const m = doc.data();
-    if (m.status !== "pending" && m.status !== "in_progress") continue;
+    if (!isLiveNow(m, nowMs)) continue;
     if (auth.uid === m.player1Id || auth.uid === m.player2Id) continue;
     live.push({matchId: doc.id, p1: m.player1Id, p2: m.player2Id});
   }
@@ -297,6 +353,10 @@ module.exports = {
   watchLiveMatch,
   watchJudgesTable,
   getLiveWatchableMatches,
+  isLiveNow,
+  LIVE_MAX_AGE_MS,
+  LIVE_NO_HEARTBEAT_GRACE_MS,
+  LIVE_HEARTBEAT_STALE_MS,
   spectateProblem,
   judgesTableProblem,
   spectatorUid,

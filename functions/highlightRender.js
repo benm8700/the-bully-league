@@ -1093,6 +1093,9 @@ async function renderMatchHighlight(matchId, {captions = true, blurUids = []} = 
   const matchRef = db.collection("matches").doc(matchId);
   const snap = await matchRef.get();
   if (!snap.exists) throw new Error("Match not found.");
+  if (snap.data()?.private === true) {
+    throw new Error("Private battle - never recorded, nothing to render.");
+  }
 
   // Face-Off is a different shape (sequential, not stacked) - see
   // buildImprovFfmpegArgs. Delegated whole rather than branched inline so the

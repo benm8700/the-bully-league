@@ -28,6 +28,9 @@ class PrivacyScreen extends StatelessWidget {
         stream: ref.snapshots(),
         builder: (context, snap) {
           final on = snap.data?.data()?['contactDiscoverable'] != false;
+          // Absent = listed (functions/playerDirectory.js). Moved here from
+          // Profile 2026-12-17 so both "who can find me" controls sit together.
+          final listed = snap.data?.data()?['directoryListed'] != false;
           return ListView(
             padding: const EdgeInsets.symmetric(vertical: 8),
             children: [
@@ -42,6 +45,18 @@ class PrivacyScreen extends StatelessWidget {
                 subtitle: const Text(
                   'Friends who already have your number in their contacts '
                   'can see you are on The Bully League and challenge you.',
+                ),
+              ),
+              SwitchListTile(
+                value: listed,
+                onChanged: (v) => ref.set({
+                  'directoryListed': v,
+                }, SetOptions(merge: true)),
+                title: const Text('Let people find me by name'),
+                subtitle: const Text(
+                  'Subscribers can search for your username and see your '
+                  'photo and rank. Turn this off and you stop appearing in '
+                  'search entirely.',
                 ),
               ),
               Padding(

@@ -37,6 +37,8 @@ const {
   leaveOutcome,
   battleForfeitDecision,
   BATTLE_FORFEIT_STALE_MS,
+  friendBattleBothGone,
+  FRIEND_BOTH_GONE_STALE_MS,
 } = require("../matchmaking");
 const {RANK_TIERS} = require("../rating");
 
@@ -626,10 +628,22 @@ test("friend SETUP: both leaving cancels it", () => {
   assert.strictEqual(r.reason, "both-left");
 });
 
-test("friend battle STARTED: one leaving ends it immediately", () => {
+test("friend readied, no round yet (countdown / older app): one leaving ends it", () => {
   const r = leaveOutcome(FRIEND_LIVE, "a");
   assert.strictEqual(r.end, true);
   assert.strictEqual(r.reason, "opponent-left");
+});
+
+test("friend battle UNDERWAY (battleStartedAt): one leaving keeps it running", () => {
+  const r = leaveOutcome({...FRIEND_LIVE, battleStartedAt: 123}, "a");
+  assert.strictEqual(r.end, false);
+  assert.deepStrictEqual(r.leftPlayerIds, ["a"]);
+});
+
+test("friend battle UNDERWAY: both leaving cancels it (no contest)", () => {
+  const r = leaveOutcome({...FRIEND_LIVE, battleStartedAt: 123, leftPlayerIds: ["a"]}, "b");
+  assert.strictEqual(r.end, true);
+  assert.strictEqual(r.reason, "both-left");
 });
 
 test("ranked battle STARTED: one leaving does NOT no-contest it (forfeit is a separate task)", () => {
@@ -744,6 +758,65 @@ test("forfeit: a missing heartbeat is NOT treated as absence", () => {
     match: rankedBattle({lastSeenAt: {a: T0}}), uid: "a", nowMs: T0 + STALE});
   assert.strictEqual(d.ok, false);
   assert.strictEqual(d.reason, "opponent-present");
+});
+
+// --- friendBattleBothGone: a live friend battle is cancelled only when BOTH are gone ---
+const FG = FRIEND_BOTH_GONE_STALE_MS + 1000;
+function friendBattle(over = {}) {
+  return {
+    player1Id: "a", player2Id: "b", mode: "friend", status: "pending",
+    readyPlayerIds: ["a", "b"], battleStartedAt: T0,
+    lastSeenAt: {a: T0, b: T0}, leftPlayerIds: [],
+    ...over,
+  };
+}
+
+test("friend both-gone: both heartbeats fresh -> keeps going", () => {
+  assert.strictEqual(friendBattleBothGone({match: friendBattle(), nowMs: T0 + 5000}), false);
+});
+
+test("friend both-gone: ONE heartbeat stale -> keeps going (clock runs, they can rejoin)", () => {
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle({lastSeenAt: {a: T0 + FG, b: T0}}), nowMs: T0 + FG}), false);
+});
+
+test("friend both-gone: one left explicitly, other fresh -> keeps going", () => {
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle({leftPlayerIds: ["b"], lastSeenAt: {a: T0 + FG, b: T0 + FG}}),
+    nowMs: T0 + FG}), false);
+});
+
+test("friend both-gone: both heartbeats stale past the grace -> cancel", () => {
+  assert.strictEqual(friendBattleBothGone({match: friendBattle(), nowMs: T0 + FG}), true);
+});
+
+test("friend both-gone: just inside the grace -> not yet", () => {
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle(), nowMs: T0 + FRIEND_BOTH_GONE_STALE_MS - 1}), false);
+});
+
+test("friend both-gone: one left + other stale -> cancel", () => {
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle({leftPlayerIds: ["a"]}), nowMs: T0 + FG}), true);
+});
+
+test("friend both-gone: never for a battle with no battleStartedAt (setup / older app)", () => {
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle({battleStartedAt: undefined}), nowMs: T0 + 10 * FG}), false);
+});
+
+test("friend both-gone: never for ranked, or a settled match", () => {
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle({mode: "ranked"}), nowMs: T0 + FG}), false);
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle({status: "completed"}), nowMs: T0 + FG}), false);
+});
+
+test("friend both-gone: a missing heartbeat counts from battleStartedAt, not forever fresh", () => {
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle({lastSeenAt: {}}), nowMs: T0 + 1000}), false);
+  assert.strictEqual(friendBattleBothGone({
+    match: friendBattle({lastSeenAt: {}}), nowMs: T0 + FG}), true);
 });
 
 console.log(`matchmaking: ${passed} checks passed`);

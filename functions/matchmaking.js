@@ -1002,6 +1002,11 @@ async function startMatchRecording(auth, data, creds) {
   if (!RECORDED_MODES.includes(match.mode)) {
     return {started: false, reason: "mode-not-recorded"};
   }
+  // A PRIVATE friend battle ("Keep it private", 2026-12-17) is never
+  // recorded - that is the whole promise of the switch.
+  if (match.private === true) {
+    return {started: false, reason: "private"};
+  }
   if (match.recording?.status === "recording") {
     // The other device raced us, or this is a retry. Not an error.
     return {started: false, reason: "already-recording"};
@@ -1170,6 +1175,21 @@ async function getActiveMatch(auth) {
       const oppHeartbeatRecent = nowMs - oppLastSeen < FRIEND_PRESENCE_STALE_MS;
       const stillYoung = nowMs - createdMs < FRIEND_SETUP_GRACE_MS;
 
+      // A battle that is UNDERWAY with BOTH players gone past the grace is
+      // called off (no contest) rather than handed back - the caller is on
+      // Home, so they are one of the two. One gone (the other still roasting)
+      // is handed back below, so they can jump back in mid-battle.
+      if (friendBattleBothGone({match: m, nowMs})) {
+        await db.runTransaction(async (tx) => {
+          const fresh = await tx.get(doc.ref);
+          if (fresh.exists &&
+              friendBattleBothGone({match: fresh.data(), nowMs: Date.now()})) {
+            tx.update(doc.ref, friendBothGoneUpdate());
+          }
+        }).catch(() => {});
+        continue;
+      }
+
       if (!battleUnderway && !oppHeartbeatRecent && !stillYoung) {
         // Guarded in a transaction: two backed-out clients may both poll and
         // reach here, and the match must only be settled once (and never if a
@@ -1204,6 +1224,8 @@ async function getActiveMatch(auth) {
         // Lets the client word the banner for a friend battle rather than a
         // random opponent ("your friend battle is waiting").
         origin: "friend",
+        // So a rejoin keeps the private end screen (no "crowd judges it").
+        private: m.private === true,
         challengerId: null,
         agoraUid: agoraUidFor(m, auth.uid),
       };
@@ -1241,10 +1263,16 @@ function applyLeave(match, uid) {
  *  - SETUP (not both readied yet): one leaving keeps the match alive so they
  *    can come back; only BOTH leaving cancels it. This is the bio-reveal /
  *    pre-match phase, where there is no live battle state to lose.
- *  - A FRIEND battle that has STARTED (both readied): one leaving ends it
- *    immediately. A 1v1 can't continue solo, the Leave dialog already says it
- *    ends, and there is no rating to forfeit - so it ends as a clean
- *    no-contest and the other player gets a "they left" screen with a rematch.
+ *  - A FRIEND battle whose first round has begun (battleStartedAt, stamped by
+ *    the app since 2026-12-17): one leaving does NOT end it (developer's
+ *    rule). The clock keeps running, the absent player's turns run out, and
+ *    they can rejoin from Home at any point; the battle still finishes and
+ *    goes to the crowd. Only BOTH gone cancels it (here, or by stale
+ *    heartbeats - see friendBattleBothGone).
+ *  - A FRIEND battle that is readied but has no battleStartedAt (the muted
+ *    countdown, or an older app that never stamps it): one leaving ends it
+ *    as a clean no-contest, as before - nothing is at stake yet, and an old
+ *    app has no way to keep the clock going without its host.
  *  - A RANKED battle that has started: NOT handled here. One leaving must be a
  *    FORFEIT (a loss), not a no-contest, or leaving becomes a free escape from
  *    a losing match - that is its own task (battle-presence + forfeit), so a
@@ -1254,12 +1282,96 @@ function leaveOutcome(match, uid) {
   const {leftPlayerIds, abandon: bothLeft} = applyLeave(match, uid);
   const ready = Array.isArray(match.readyPlayerIds) ? match.readyPlayerIds : [];
   const battleUnderway = ready.length >= 2;
-  const friendMidBattle = match.mode === "friend" && battleUnderway;
+  const friendCountdown = match.mode === "friend" && battleUnderway &&
+    !match.battleStartedAt;
   return {
     leftPlayerIds,
-    end: bothLeft || friendMidBattle,
+    end: bothLeft || friendCountdown,
     reason: bothLeft ? "both-left" : "opponent-left",
   };
+}
+
+/** A FRIEND battle in progress is cancelled once BOTH players have been gone
+ * this long (developer's rule: one gone keeps it going, both gone calls it
+ * off - never a loss for anyone). 45s: the app heartbeats every 10s, so this
+ * is 4+ missed beats - unambiguous, and longer than a quick lock/unlock or a
+ * glance at a text - yet only half of a ~90s rapid-rounds battle, so two
+ * players who both walked away are not left as a "live" battle for long.
+ * The sweep runs every minute, so the cancel lands 45-105s after the second
+ * player went. */
+const FRIEND_BOTH_GONE_STALE_MS = 45 * 1000;
+
+/**
+ * Whether a friend battle that is underway has lost BOTH players. PURE.
+ *
+ * Only for a battle whose first round has begun (battleStartedAt) - setup
+ * keeps its own, much longer rules (getActiveMatch's FRIEND_SETUP_GRACE_MS)
+ * and an older app that never stamps battleStartedAt is never swept by this.
+ * A player is gone when they explicitly left (leftPlayerIds; rejoining clears
+ * it) or their last heartbeat is older than [staleMs]. A missing heartbeat
+ * falls back to battleStartedAt, so it is not treated as fresh forever.
+ */
+function friendBattleBothGone({match, nowMs, staleMs = FRIEND_BOTH_GONE_STALE_MS}) {
+  if (!match || match.mode !== "friend" || match.status !== "pending") return false;
+  const startedMs = Number(match.battleStartedAt);
+  if (!Number.isFinite(startedMs) || startedMs <= 0) return false;
+  const left = Array.isArray(match.leftPlayerIds) ? match.leftPlayerIds : [];
+  const seen = match.lastSeenAt || {};
+  const gone = (id) => {
+    if (!id) return true;
+    if (left.includes(id)) return true;
+    const t = Number(seen[id]);
+    const ref = Number.isFinite(t) && t > 0 ? Math.max(t, startedMs) : startedMs;
+    return nowMs - ref > staleMs;
+  };
+  return gone(match.player1Id) && gone(match.player2Id);
+}
+
+/** The cancel written when both players have gone from a live friend battle:
+ * a no-contest, no winner, never voted on. */
+function friendBothGoneUpdate() {
+  return {
+    status: "abandoned",
+    abandonedReason: "both-gone",
+    voteFinalized: true,
+    winnerId: null,
+    completedAt: new Date(),
+  };
+}
+
+/**
+ * Scheduled: cancels friend battles that are underway but that BOTH players
+ * have left (closed the app, locked the phone, lost signal). Without it the
+ * match stays "pending" with nobody in it - live watchers wait forever and
+ * the Home rejoin banner keeps offering a dead battle. A battle with even one
+ * player still there is never touched: it keeps running and ends normally.
+ * Equality-only query (mode + status), so no composite index is needed.
+ */
+async function sweepAbandonedFriendBattles(nowMs = Date.now()) {
+  const db = getFirestore();
+  const snap = await db.collection("matches")
+      .where("mode", "==", "friend")
+      .where("status", "==", "pending")
+      .limit(200)
+      .get();
+  const cancelled = [];
+  for (const doc of snap.docs) {
+    if (!friendBattleBothGone({match: doc.data(), nowMs})) continue;
+    const done = await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(doc.ref);
+      if (!fresh.exists ||
+          !friendBattleBothGone({match: fresh.data(), nowMs: Date.now()})) {
+        return false;
+      }
+      tx.update(doc.ref, friendBothGoneUpdate());
+      return true;
+    }).catch((e) => {
+      console.error(`friend both-gone sweep ${doc.id} failed:`, e.message);
+      return false;
+    });
+    if (done) cancelled.push(doc.id);
+  }
+  return {checked: snap.size, cancelled};
 }
 
 /**
@@ -1631,6 +1743,14 @@ async function completeMatch(auth, data, creds = null) {
     const fresh = await tx.get(matchRef);
     if (fresh.data().status !== "pending") return false;
     const extra = outcome === "abandoned" ? {voteFinalized: true} : {};
+    // A PRIVATE friend battle has no judges and no verdict: settle it as
+    // done right here so it never enters the vote queue/feed and the
+    // finalize sweep never picks it up (winnerId null + private, which My
+    // Battles reads as PRIVATE, never as a draw).
+    if (fresh.data().private === true) {
+      extra.voteFinalized = true;
+      extra.winnerId = null;
+    }
     if (isViolation) {
       const f = fresh.data();
       const opp = f.player1Id === auth.uid ? f.player2Id : f.player1Id;
@@ -1853,6 +1973,13 @@ async function setMatchReady(auth, data) {
   if (data?.ready !== false) {
     update.readyPlayerIds = FieldValue.arrayUnion(auth.uid);
   }
+  // A FRIEND player who left and has come back (rejoined from Home) is
+  // present again: drop their leave, so the other player leaving later is not
+  // read as "both left" while this one is still battling.
+  if (match.mode === "friend" && Array.isArray(match.leftPlayerIds) &&
+      match.leftPlayerIds.includes(auth.uid)) {
+    update.leftPlayerIds = FieldValue.arrayRemove(auth.uid);
+  }
   await matchRef.update(update);
   const after = (await matchRef.get()).data();
   return {
@@ -2021,6 +2148,9 @@ module.exports = {
   leaveMatch,
   applyLeave,
   leaveOutcome,
+  friendBattleBothGone,
+  FRIEND_BOTH_GONE_STALE_MS,
+  sweepAbandonedFriendBattles,
   claimBattleForfeit,
   battleForfeitDecision,
   markBattleStarted,

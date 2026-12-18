@@ -13,6 +13,7 @@ const assert = require("assert");
 const {
   challengeProblem, isPending, isExpired, friendMatchId,
   MAX_OUTSTANDING, CHALLENGE_TTL_MS,
+  parsePrivateFlag, isPrivateBattle, visibleIncoming,
 } = require("../friendBattle");
 
 let passed = 0;
@@ -144,6 +145,42 @@ test("the match id is DERIVED from the challenge, not generated", () => {
   // someone who is never coming. Same reasoning as tournament matches.
   assert.strictEqual(friendMatchId("abc"), friendMatchId("abc"));
   assert.notStrictEqual(friendMatchId("abc"), friendMatchId("abd"));
+});
+
+// --- "Keep it private" (2026-12-17) ---------------------------------------
+
+test("private defaults to OFF when the client doesn't send it", () => {
+  assert.strictEqual(parsePrivateFlag(undefined), false);
+  assert.strictEqual(parsePrivateFlag(null), false);
+});
+
+test("private accepts real booleans only", () => {
+  assert.strictEqual(parsePrivateFlag(true), true);
+  assert.strictEqual(parsePrivateFlag(false), false);
+  for (const bad of ["true", 1, 0, "", {}, []]) {
+    assert.strictEqual(parsePrivateFlag(bad), null, `accepted ${JSON.stringify(bad)}`);
+  }
+});
+
+test("only private === true makes a battle private", () => {
+  assert.strictEqual(isPrivateBattle({private: true}), true);
+  assert.strictEqual(isPrivateBattle({private: "true"}), false);
+  assert.strictEqual(isPrivateBattle({}), false);
+  assert.strictEqual(isPrivateBattle(null), false);
+});
+
+// --- incoming challenges hide blocked senders -----------------------------
+
+test("a challenge from someone I blocked never shows as incoming", () => {
+  const list = [{id: "1", fromUid: "pest"}, {id: "2", fromUid: "pal"}];
+  const shown = visibleIncoming(list, {blockedUserIds: ["pest"]});
+  assert.deepStrictEqual(shown.map((c) => c.id), ["2"]);
+});
+
+test("no block list (or no user doc) hides nothing", () => {
+  const list = [{id: "1", fromUid: "a"}];
+  assert.strictEqual(visibleIncoming(list, {}).length, 1);
+  assert.strictEqual(visibleIncoming(list, undefined).length, 1);
 });
 
 console.log(`friendBattle: ${passed} checks passed`);

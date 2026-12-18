@@ -12,6 +12,7 @@ import '../profile/performer_profile_screen.dart';
 import '../settings/blocked_players_screen.dart';
 import '../moderation/clip_takedown_sheet.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../widgets/report_block_menu.dart' show openReport;
 
 /// Your own battles, over the battle-themed stage background, with a career
 /// summary, filters, and one compact matchup card per completed battle.
@@ -520,7 +521,11 @@ class _BattleCard extends StatelessWidget {
     // (still no rank), so a RECORDED friend battle reads like ranked: judging,
     // then a verdict, and a clip for subscribers. Only the old unrecorded
     // ones keep the "friendly" card.
-    final isFriend = mode == 'friend' && match['recording'] == null;
+    // "Keep it private" (2026-12-17): never recorded or judged, no verdict -
+    // shown as PRIVATE, never as DRAW or JUDGING, and no clip.
+    final isPrivate = mode == 'friend' && match['private'] == true;
+    final isFriend =
+        mode == 'friend' && (match['recording'] == null || isPrivate);
     final hasClip = mode != 'exhibition' && !isFriend;
     // Once you've claimed this battle's clip, the button says where it is
     // in its life - so "where is my clip?" always has an answer on the card.
@@ -639,7 +644,9 @@ class _BattleCard extends StatelessWidget {
                             ? (status == 'abandoned'
                                   ? _Result.noContest
                                   : status == 'completed'
-                                  ? _Result.friendly
+                                  ? (isPrivate
+                                        ? _Result.privateBattle
+                                        : _Result.friendly)
                                   : _Result.judging)
                             : !finalized
                             ? _Result.judging
@@ -915,6 +922,20 @@ class _BattleCard extends StatelessWidget {
             ),
           ),
         );
+      case _Result.privateBattle:
+        // A "Keep it private" battle: played for fun, nobody judges it.
+        badge = _badge(
+          bg: Colors.white.withValues(alpha: 0.06),
+          border: const Color(0xFF8E9BFF).withValues(alpha: 0.5),
+          child: Text(
+            'PRIVATE',
+            softWrap: false,
+            style: text.labelSmall?.copyWith(
+              color: const Color(0xFF8E9BFF),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        );
       case _Result.judging:
         badge = _badge(
           bg: Colors.white.withValues(alpha: 0.06),
@@ -1013,6 +1034,8 @@ class _BattleCard extends StatelessWidget {
         Text(
           result == _Result.friendly
               ? 'Private - not judged'
+              : result == _Result.privateBattle
+              ? 'Private - no judges'
               : total == 0
               ? 'No votes yet'
               : '$total ${total == 1 ? 'person' : 'people'} judged',
@@ -1154,14 +1177,25 @@ class _BattleCard extends StatelessWidget {
                   MarketingConsentSheet.show(context, matchId);
                 },
               ),
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('Clip options'),
-              onTap: () {
-                Navigator.pop(sheetCtx);
-                ClipTakedownSheet.show(context, matchId);
-              },
-            ),
+            // No clip exists for a private battle, so no clip options.
+            if (!(mode == 'friend' && match['private'] == true))
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Clip options'),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  ClipTakedownSheet.show(context, matchId);
+                },
+              ),
+            if (oppId.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.report_outlined),
+                title: Text('Report $oppName'),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  openReport(context, oppId, matchId: matchId);
+                },
+              ),
             if (oppId.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.block),
@@ -1203,7 +1237,16 @@ class _BattleCard extends StatelessWidget {
   }
 }
 
-enum _Result { win, loss, draw, noContest, judging, disqualified, friendly }
+enum _Result {
+  win,
+  loss,
+  draw,
+  noContest,
+  judging,
+  disqualified,
+  friendly,
+  privateBattle,
+}
 
 /// Minutes-ago within the hour, hours-ago within the day, and a full
 /// day/month/year date beyond that - no "N days ago" (developer's call).

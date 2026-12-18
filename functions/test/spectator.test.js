@@ -135,7 +135,7 @@ test("the players themselves are sent to the player path", () => {
 test("every refusal has a message a human can read", () => {
   const reasons = ["match-not-found", "you-are-playing",
     "not-a-tournament-match", "tournament-not-found", "not-a-live-event",
-    "not-running", "already-finished"];
+    "not-running", "already-finished", "private-battle"];
   for (const r of reasons) {
     assert.ok(MESSAGES[r] && MESSAGES[r].length > 0, `no message for ${r}`);
   }
@@ -240,5 +240,64 @@ test("an everyday match NOT opted in is still refused (no live audience)", () =>
       askLive({match: {...liveWatchable, liveWatchable: false}}),
       "not-a-tournament-match");
 });
+
+// "Live now" (getLiveWatchableMatches): only battles genuinely in progress.
+{
+  const {isLiveNow, LIVE_MAX_AGE_MS, LIVE_NO_HEARTBEAT_GRACE_MS,
+    LIVE_HEARTBEAT_STALE_MS} = require("../spectator");
+  const now = 1_800_000_000_000;
+  const ts = (ms) => ({toMillis: () => ms});
+  const base = {
+    liveWatchable: true, status: "pending",
+    player1Id: "a", player2Id: "b",
+    createdAt: ts(now - 5 * 60 * 1000),
+    lastSeenAt: {a: now - 5000, b: now - 8000},
+  };
+
+  test("a fresh opted-in battle with live heartbeats is live", () => {
+    assert.strictEqual(isLiveNow(base, now), true);
+  });
+  test("in_progress also counts", () => {
+    assert.strictEqual(isLiveNow({...base, status: "in_progress"}, now), true);
+  });
+  test("a finished opted-in match is NOT live (keeps liveWatchable)", () => {
+    for (const status of ["completed", "no_contest", "cancelled", undefined]) {
+      assert.strictEqual(isLiveNow({...base, status}, now), false, status);
+    }
+  });
+  test("not opted in is never live", () => {
+    assert.strictEqual(isLiveNow({...base, liveWatchable: false}, now), false);
+    assert.strictEqual(isLiveNow({...base, liveWatchable: undefined}, now), false);
+  });
+  test("a crashed pending match whose heartbeats went stale is not live", () => {
+    const stale = now - LIVE_HEARTBEAT_STALE_MS - 1;
+    assert.strictEqual(
+        isLiveNow({...base, lastSeenAt: {a: stale, b: stale - 9000}}, now), false);
+  });
+  test("one phone still beating keeps it live", () => {
+    assert.strictEqual(
+        isLiveNow({...base, lastSeenAt: {a: now - 10 * 60 * 1000, b: now - 3000}}, now),
+        true);
+  });
+  test("an old pending match is not live even with a heartbeat", () => {
+    assert.strictEqual(
+        isLiveNow({...base, createdAt: ts(now - LIVE_MAX_AGE_MS - 1)}, now), false);
+  });
+  test("no heartbeat yet (camera check): live only while young", () => {
+    const young = {...base, lastSeenAt: {}, createdAt: ts(now - 60 * 1000)};
+    assert.strictEqual(isLiveNow(young, now), true);
+    const old = {...young,
+      createdAt: ts(now - LIVE_NO_HEARTBEAT_GRACE_MS - 1)};
+    assert.strictEqual(isLiveNow(old, now), false);
+    assert.strictEqual(isLiveNow({...young, lastSeenAt: undefined}, now), true);
+  });
+  test("missing createdAt is not live", () => {
+    assert.strictEqual(isLiveNow({...base, createdAt: undefined}, now), false);
+  });
+  test("createdAt as a Date or number works", () => {
+    assert.strictEqual(isLiveNow({...base, createdAt: new Date(now - 60000)}, now), true);
+    assert.strictEqual(isLiveNow({...base, createdAt: now - 60000}, now), true);
+  });
+}
 
 console.log(`spectator: ${passed} checks passed`);

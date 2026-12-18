@@ -172,6 +172,8 @@ async function getWatchFeed(auth, data) {
     // surface - metadata-only cards are what the old website feed did and
     // they are not worth a scroll.
     if (!match.highlight?.renditions) continue;
+    // Private friend battles are never judged (and never recorded).
+    if (match.private === true) continue;
 
     const windowEndMs = voteWindowEndMs(match);
     const isParticipant =
