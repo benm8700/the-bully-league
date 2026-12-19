@@ -22,6 +22,7 @@ import '../tournament/main_stage_battle_screen.dart';
 import 'bio_reveal_screen.dart';
 import 'matchmaking_screen.dart';
 import '../../core/friendly_error.dart';
+import '../../core/diag_log.dart';
 
 /// Camera/mic check before a match (Build Order step 3).
 ///
@@ -171,6 +172,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
     // without this, a real device (unlike the dev emulators, which have
     // permissions pre-granted via `adb shell pm grant`) would silently fail
     // or crash instead of showing the OS permission prompt.
+    DiagLog.start('camera check (${widget.mode})');
     debugPrint('PRECHECK: requesting camera/mic permission');
     // Bounded and caught: on build 5 (iPhone, 2026-11-09) the screen spun
     // forever and the video engine was never started, i.e. this request
@@ -181,6 +183,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
       statuses = await requestCameraMic();
     } catch (e) {
       debugPrint('PRECHECK: permission request failed: $e');
+      DiagLog.add('permission request threw: $e');
       // The request may have stalled while the answer was still given (or
       // was given earlier) - read the current state before giving up.
       try {
@@ -205,6 +208,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
       }
     }
     debugPrint('PRECHECK: permission result $statuses');
+    DiagLog.add('permissions: $statuses');
     final granted =
         (statuses[Permission.camera]?.isGranted ?? false) &&
         (statuses[Permission.microphone]?.isGranted ?? false);
@@ -236,7 +240,9 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
       // never arrives on a bad connection - the screen then spun forever
       // with no way out (developer's iPhone, build 5, 2026-11-09).
       await () async {
+        DiagLog.add('token: requesting');
         final token = await fetchAgoraToken(channelName);
+        DiagLog.add('token: received (${token.length} chars)');
         debugPrint('PRECHECK: got token, joining channel');
         await _videoCallService.joinChannel(
           channelName: channelName,
@@ -244,7 +250,9 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
           token: token,
         );
       }().timeout(const Duration(seconds: 20));
-    } on TimeoutException {
+    } on TimeoutException catch (e) {
+      DiagLog.add('TIMEOUT: $e');
+      unawaited(DiagLog.upload('camera_check_timeout'));
       if (!mounted) return;
       setState(
         () => _error =
@@ -253,6 +261,8 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
       );
       return;
     } catch (e) {
+      DiagLog.add('ERROR: ${e.runtimeType}: $e');
+      unawaited(DiagLog.upload('camera_check_error'));
       if (!mounted) return;
       setState(
         () => _error = friendlyError(
@@ -264,6 +274,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
     }
     if (!mounted) return;
     debugPrint('PRECHECK: joined, camera check ready');
+    DiagLog.add('joined, camera check ready');
     setState(() => _initialized = true);
     // SAMPLED ON A CLOCK, not on change (2026-11-12): a listener only fires
     // when the level CHANGES, so a silent room (level stuck at 0) gave the

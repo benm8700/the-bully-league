@@ -1,3 +1,4 @@
+import '../diag_log.dart';
 import 'dart:async';
 import 'agora_render.dart';
 import 'dart:convert';
@@ -139,11 +140,17 @@ class AgoraVideoCallService implements VideoCallService {
 
   @override
   Future<void> initialize() async {
+    DiagLog.add('engine: create');
     _engine = createAgoraRtcEngine();
+    DiagLog.add('engine: initialize');
     await _engine.initialize(const RtcEngineContext(appId: agoraAppId));
+    DiagLog.add('engine: enableVideo');
     await _engine.enableVideo();
+    DiagLog.add('engine: setVideoEncoderConfiguration');
     await _engine.setVideoEncoderConfiguration(_encoderConfiguration);
+    DiagLog.add('engine: startPreview');
     await _engine.startPreview();
+    DiagLog.add('engine: preview started');
     // Volume indication only reports once a user is publishing in a
     // channel (see localAudioLevel doc comment) - enabling here just
     // arms it for whenever joinChannel happens.
@@ -231,6 +238,7 @@ class AgoraVideoCallService implements VideoCallService {
     _engine.registerEventHandler(
       RtcEngineEventHandler(
         onJoinChannelSuccess: (connection, elapsed) async {
+          DiagLog.add('agora: join success in ${elapsed}ms');
           _isJoined.value = true;
           _localUid.value = connection.localUid;
           try {
@@ -276,6 +284,7 @@ class AgoraVideoCallService implements VideoCallService {
             },
         onLocalAudioStateChanged: (connection, state, reason) {
           debugPrint('Agora local audio: $state, reason: $reason');
+          DiagLog.add('agora local audio: ${state.name} / ${reason.name}');
           if (state == LocalAudioStreamState.localAudioStreamStateFailed) {
             _onMicFailed();
           } else if (state ==
@@ -284,9 +293,16 @@ class AgoraVideoCallService implements VideoCallService {
             _onMicRecovered();
           }
         },
-        onError: (err, msg) => debugPrint('Agora error: $err $msg'),
-        onConnectionStateChanged: (connection, state, reason) =>
-            debugPrint('Agora connection state: $state, reason: $reason'),
+        onError: (err, msg) {
+          debugPrint('Agora error: $err $msg');
+          DiagLog.add('agora error: $err $msg');
+        },
+        onConnectionStateChanged: (connection, state, reason) {
+          debugPrint('Agora connection state: $state, reason: $reason');
+          DiagLog.add('agora connection: ${state.name} / ${reason.name}');
+        },
+        onLocalVideoStateChanged: (source, state, reason) =>
+            DiagLog.add('agora local video: ${state.name} / ${reason.name}'),
       ),
     );
   }
@@ -309,6 +325,7 @@ class AgoraVideoCallService implements VideoCallService {
     // live: this caused the identity exchange to randomly fail, breaking
     // match doc creation ("missing player identity").
     _joinCompleter = Completer<void>();
+    DiagLog.add('engine: joinChannel $channelName');
     await _engine.joinChannel(
       token: token,
       channelId: channelName,
@@ -388,7 +405,9 @@ class AgoraVideoCallService implements VideoCallService {
     // AgoraRtcException(-17, ERR_JOIN_CHANNEL_REJECTED).
     if (_isJoined.value) {
       try {
-        await _engine.leaveChannel();
+        // Bounded (2026-12-18): a stuck engine never answers, and the Back
+        // arrow awaits this - it froze the app on a spinner.
+        await _engine.leaveChannel().timeout(const Duration(seconds: 3));
       } catch (_) {
         // Best-effort - still proceed to release the engine below.
       }
@@ -410,6 +429,10 @@ class AgoraVideoCallService implements VideoCallService {
     await _matchMessages.close();
     await _remoteFrameSamples.close();
     await _localFrameSamples.close();
-    await _engine.release();
+    try {
+      await _engine.release().timeout(const Duration(seconds: 4));
+    } catch (e) {
+      debugPrint('Agora release did not finish: $e');
+    }
   }
 }
