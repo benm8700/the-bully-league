@@ -87,6 +87,13 @@ class PreMatchScreen extends StatefulWidget {
 class _PreMatchScreenState extends State<PreMatchScreen> {
   late final VideoCallService _videoCallService;
   bool _initialized = false;
+
+  /// Shown under the spinner once the camera has taken a while to start
+  /// (2026-12-18: on some iPhones the video engine's FIRST start takes up to
+  /// a minute - Agora-Flutter-SDK #2630 - and the old 20s limit gave up
+  /// before it finished).
+  bool _slowStart = false;
+  Timer? _slowStartTimer;
   bool _micVerified = false;
   bool _serviceDisposed = false;
   bool _navigating = false;
@@ -223,9 +230,14 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
     }
     try {
       debugPrint('PRECHECK: initializing video engine');
+      _slowStartTimer = Timer(const Duration(seconds: 6), () {
+        if (mounted && !_initialized) setState(() => _slowStart = true);
+      });
       await _videoCallService.initialize().timeout(
-        const Duration(seconds: 20),
+        const Duration(seconds: 75),
       );
+      _slowStartTimer?.cancel();
+      if (mounted && _slowStart) setState(() => _slowStart = false);
       debugPrint('PRECHECK: video engine ready');
       final myUid = FirebaseAuth.instance.currentUser?.uid;
       if (myUid == null) {
@@ -365,6 +377,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
     _advanceTimer?.cancel();
     _cantHearTimer?.cancel();
     _continueAnywayTimer?.cancel();
+    _slowStartTimer?.cancel();
     _accelSub?.cancel();
     _frameSub?.cancel();
     _micSampler?.cancel();
@@ -386,6 +399,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
     _advanceTimer?.cancel();
     _cantHearTimer?.cancel();
     _continueAnywayTimer?.cancel();
+    _slowStartTimer?.cancel();
     _accelSub?.cancel();
     _frameSub?.cancel();
     _micSampler?.cancel();
@@ -493,7 +507,25 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
       body: _error != null
           ? _buildErrorUi()
           : !_initialized
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  if (_slowStart) ...[
+                    const SizedBox(height: 20),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 32),
+                      child: Text(
+                        'Starting your camera... the first time can take '
+                        'up to a minute. Hang tight.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
           : _buildCheckUi(),
     );
   }
