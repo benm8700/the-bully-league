@@ -1684,3 +1684,32 @@ exports.onGauntletEnded = require("./lobby").onGauntletEnded;
 
 // Admin-only account deletion via adminAccountDeletions/{uid} (see adminDeletion.js).
 exports.onAdminAccountDeletion = require("./adminDeletion").onAdminAccountDeletion;
+
+// Moderation review video (see reviewVideo.js): /admin's "Watch" button on a
+// report, and a trigger that prepares it as soon as a report is filed.
+exports.prepareReviewVideo = onCall(
+    {memory: "4GiB", cpu: 2, timeoutSeconds: 540},
+    async (request) => {
+      await requireAdmin(request.auth);
+      const matchId = request.data?.matchId;
+      if (!matchId) throw new HttpsError("invalid-argument", "matchId is required.");
+      try {
+        return await require("./reviewVideo").prepareReviewVideo(matchId,
+            {rebuild: request.data?.rebuild === true});
+      } catch (e) {
+        throw new HttpsError("failed-precondition", e.message);
+      }
+    },
+);
+exports.resolveReport = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  try {
+    return await require("./reviewVideo").resolveReport(request.auth.uid, request.data);
+  } catch (e) {
+    throw new HttpsError("failed-precondition", e.message);
+  }
+});
+exports.onReportFiled = require("firebase-functions/v2/firestore").onDocumentCreated(
+    {document: "reports/{reportId}", memory: "4GiB", cpu: 2, timeoutSeconds: 540},
+    (event) => require("./reviewVideo").prepareForReport(event.data?.data()),
+);

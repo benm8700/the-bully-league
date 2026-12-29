@@ -1669,6 +1669,8 @@ async function renderImprovHighlight(matchId, matchRef, bucket, {captions = fals
 
 module.exports = {
   AUDIO_LEVELLER,
+  parsePlaylistDurations,
+  runFfmpeg,
   sumExtinfSeconds,
   renderMatchHighlight,
   renderImprovHighlight,

@@ -413,7 +413,8 @@ export default function LegalPage() {
         <Ul>
           <Li>
             Raw battle recordings, and clips that were never posted, are deleted automatically after
-            7 days.
+            7 days. The one exception: if a battle has been reported, we keep its recording until a
+            person has reviewed the report, then delete it on the same schedule.
           </Li>
           <Li>Highlight clips we have posted are kept until they are taken down.</Li>
           <Li>

@@ -142,6 +142,11 @@ async function deleteAccount(auth) {
         }
       }
 
+      // A moderation review video is a composite of both players - like an
+      // unpublished render, it goes when either player is erased.
+      await bucket.deleteFiles({prefix: `match_reviews/${doc.id}/`, force: true})
+          .catch(() => {});
+
       if (plan.deleteRenditions) {
         const [rendered] = await bucket.getFiles({prefix: `match_highlights/${doc.id}/`});
         for (const o of rendered) {

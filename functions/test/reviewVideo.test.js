@@ -1,0 +1,15 @@
+const assert = require("assert");
+const {flagOffsetSec} = require("../reviewVideo");
+const {purgeDecision} = require("../recordingRetention");
+let n = 0;
+const ok = (c, m) => { assert.ok(c, m); n++; };
+ok(flagOffsetSec({contentViolation: {at: 1065000}}, 1000000) === 65, "flag 65s in");
+ok(flagOffsetSec({contentViolation: {at: {toMillis: () => 1000500}}}, 1000000) === 0.5, "timestamp object");
+ok(flagOffsetSec({}, 1000000) === null, "no flag");
+ok(flagOffsetSec({contentViolation: {at: 5}}, 1000000) === null, "flag before recording");
+const rec = {recording: {status: "recorded"}};
+ok(purgeDecision(rec) === "purge", "unreported purges");
+ok(purgeDecision(rec, {pendingReport: true}) === "hold", "pending report holds footage");
+ok(purgeDecision({recording: {published: true}}, {pendingReport: true}) === "keep", "published still keep");
+ok(purgeDecision({}, {pendingReport: true}) === "skip", "nothing captured still skip");
+console.log(`reviewVideo: ${n} checks passed`);

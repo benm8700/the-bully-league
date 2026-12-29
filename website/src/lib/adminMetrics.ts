@@ -23,6 +23,8 @@ type QueueItem = {
   category?: string;
   detail?: string;
   reportedUserId?: string;
+  reportedUsername?: string | null;
+  matchId?: string | null;
   createdAt?: number | null;
   diagnostics?: Record<string, unknown> | null;
 };
@@ -46,20 +48,29 @@ async function recent(
     .where(statusField, "==", pendingValue)
     .limit(25)
     .get();
-  return snap.docs
+  const items = snap.docs
     .map((d) => {
       const x = d.data();
       return {
         id: d.id,
         reason: x.reason,
         category: x.category,
-        detail: x.detail ?? x.message,
+        // The app's report screen and the live auto-report write `details`.
+        detail: x.detail ?? x.details ?? x.message,
         reportedUserId: x.reportedUserId,
+        matchId: x.matchId ?? null,
         createdAt: tsToMs(x.createdAt),
         diagnostics: x.diagnostics ?? null,
       } as QueueItem;
     })
     .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  // Name the reported player so the admin knows who a Ban would hit.
+  await Promise.all(items.map(async (it) => {
+    if (!it.reportedUserId) return;
+    const u = await db.collection("users").doc(it.reportedUserId).get();
+    it.reportedUsername = (u.data()?.username as string | undefined) ?? null;
+  }));
+  return items;
 }
 
 type PrizeItem = {

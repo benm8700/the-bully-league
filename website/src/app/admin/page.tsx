@@ -99,6 +99,8 @@ type QueueItem = {
   category?: string;
   detail?: string;
   reportedUserId?: string;
+  reportedUsername?: string | null;
+  matchId?: string | null;
   createdAt?: number | null;
   diagnostics?: Record<string, unknown> | null;
 };
@@ -403,7 +405,7 @@ export default function AdminPage() {
           <PostStudio metrics={metrics} callFn={callFn} act={act} busy={busy} />
           <EditorsChoice metrics={metrics} callFn={callFn} busy={busy} renderReel={renderReel} rendering={rendering} now={nowTick} />
           <Prizes metrics={metrics} act={act} />
-          <Queues metrics={metrics} act={act} busy={busy} />
+          <Queues metrics={metrics} act={act} busy={busy} callFn={callFn} />
           <UserSearch user={user!} act={act} />
         </>
       )}
@@ -1070,7 +1072,79 @@ function Diag({ d }: { d: Record<string, unknown> }) {
   );
 }
 
-function Queues({ metrics, act, busy }: { metrics: Metrics; act: (p: Record<string, unknown>, l: string) => void; busy: boolean }) {
+type CallFn = (name: string, data: Record<string, unknown>, label: string) => Promise<void>;
+
+// A pending report: what was said, a Watch button that plays the battle right
+// here (the server builds a plain mp4 from the raw chunks - see
+// functions/reviewVideo.js), and one-click decisions.
+function ReportCard({ it, busy, callFn }: { it: QueueItem; busy: boolean; callFn: CallFn }) {
+  const [video, setVideo] = useState<{ url: string; flagAtSec: number | null; reportedPlayer: string | null } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
+  const ref = useRef<HTMLVideoElement>(null);
+  const who = it.reportedUsername ?? it.reportedUserId ?? "the reported player";
+
+  const watch = async (rebuild = false) => {
+    if (!it.matchId) return;
+    setLoading(true);
+    setErr("");
+    try {
+      const res = await httpsCallable(functions, "prepareReviewVideo", { timeout: 540_000 })({ matchId: it.matchId, rebuild });
+      setVideo(res.data as { url: string; flagAtSec: number | null; reportedPlayer: string | null });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const jump = () => {
+    const v = ref.current;
+    if (!v || video?.flagAtSec == null) return;
+    v.currentTime = Math.max(0, video.flagAtSec - 5);
+    v.play().catch(() => {});
+  };
+  const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+  const decide = (decision: "ok" | "remove" | "ban", label: string) => callFn("resolveReport", { reportId: it.id, decision }, label);
+
+  return (
+    <li className="rounded border border-zinc-800 bg-black/30 p-2 text-xs text-zinc-300">
+      <div className="font-medium text-zinc-200">{it.reason ?? "report"} <span className="text-zinc-500">· reported: {who}</span></div>
+      {it.detail && <div className="mt-0.5 line-clamp-4 text-zinc-500 whitespace-pre-wrap">{it.detail}</div>}
+      {it.createdAt && <div className="mt-1 text-[10px] text-zinc-600">{new Date(it.createdAt).toLocaleString()}</div>}
+
+      {it.matchId && !video && (
+        <button disabled={loading} onClick={() => watch()} className="mt-2 rounded bg-sky-700/80 px-2 py-1 text-white hover:bg-sky-700 disabled:opacity-50">
+          {loading ? "Preparing video… (up to a minute)" : "▶ Watch the battle"}
+        </button>
+      )}
+      {err && <div className="mt-1 text-red-400">{err}</div>}
+      {video && (
+        <div className="mt-2">
+          <video ref={ref} src={video.url} controls playsInline className="max-h-[70vh] w-full rounded bg-black" />
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+            {video.reportedPlayer && <span>{who} is the <b>{video.reportedPlayer}</b> half.</span>}
+            {video.flagAtSec != null && (
+              <button onClick={jump} className="rounded bg-red-600/70 px-2 py-0.5 text-white hover:bg-red-600">Jump to the flag ({fmt(video.flagAtSec)})</button>
+            )}
+            <button onClick={() => watch(true)} className="text-zinc-500 underline">rebuild</button>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button disabled={busy} onClick={() => decide("ok", "Marked OK")} className="rounded bg-green-700/80 px-2 py-1 text-white hover:bg-green-700 disabled:opacity-50">✓ Looks fine</button>
+        {it.matchId && (
+          <button disabled={busy} onClick={() => { if (confirm("Delete this battle's video for good? The result stays.")) decide("remove", "Video removed"); }} className="rounded bg-amber-600/80 px-2 py-1 text-white hover:bg-amber-600 disabled:opacity-50">🗑 Remove video</button>
+        )}
+        {it.reportedUserId && (
+          <button disabled={busy} onClick={() => { if (confirm(`Ban ${who}? They're locked out of the app immediately, and this battle's video is deleted.`)) decide("ban", `Banned ${who}`); }} className="rounded bg-red-600/80 px-2 py-1 text-white hover:bg-red-600 disabled:opacity-50">⛔ Ban {who}</button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Queues({ metrics, act, busy, callFn }: { metrics: Metrics; act: (p: Record<string, unknown>, l: string) => void; busy: boolean; callFn: CallFn }) {
   const blocks: { title: string; items: QueueItem[]; type: string; handled: HandledItem[] }[] = [
     { title: "Reports", items: metrics.queues.reports, type: "reviewReport", handled: metrics.handled.reports },
     { title: "Support", items: metrics.queues.support, type: "resolveSupport", handled: metrics.handled.support },
@@ -1085,7 +1159,9 @@ function Queues({ metrics, act, busy }: { metrics: Metrics; act: (p: Record<stri
             <p className="text-xs text-zinc-600">Nothing pending.</p>
           ) : (
             <ul className="space-y-2">
-              {b.items.map((it) => (
+              {b.items.map((it) => b.type === "reviewReport" ? (
+                <ReportCard key={it.id} it={it} busy={busy} callFn={callFn} />
+              ) : (
                 <li key={it.id} className="rounded border border-zinc-800 bg-black/30 p-2 text-xs text-zinc-300">
                   <div className="font-medium text-zinc-200">{it.category === "bug_report" ? "🐞 Bug report" : (it.category ?? it.reason ?? "item")}</div>
                   {it.detail && <div className="mt-0.5 line-clamp-4 text-zinc-500 whitespace-pre-wrap">{it.detail}</div>}

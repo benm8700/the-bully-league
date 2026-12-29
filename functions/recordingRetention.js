@@ -47,7 +47,7 @@ const DEBATE_PREFIX = "debate_recordings";
  * Returns "purge", "keep" (published highlight, retained deliberately) or
  * "skip" (nothing to do).
  */
-function purgeDecision(matchData) {
+function purgeDecision(matchData, {pendingReport = false} = {}) {
   const recording = matchData?.recording;
   const highlight = matchData?.highlight;
   // Nothing was ever captured or rendered for this match.
@@ -60,6 +60,10 @@ function purgeDecision(matchData) {
   // recorded on the highlight once one has been rendered, and on the
   // recording before that, so both are checked.
   if (highlight?.published === true || recording?.published === true) return "keep";
+  // A battle with a report still waiting for review keeps its footage until
+  // the report is handled - the footage is the evidence (Privacy Policy says
+  // so). The next daily sweep after it is resolved deletes it as usual.
+  if (pendingReport) return "hold";
   return "purge";
 }
 
@@ -90,6 +94,7 @@ async function purgeExpiredRecordings({now = Date.now(), dryRun = false} = {}) {
   let kept = 0;
   let skipped = 0;
   let debatePurged = 0;
+  let held = 0;
 
   for (const doc of snap.docs) {
     const data = doc.data();
@@ -112,7 +117,17 @@ async function purgeExpiredRecordings({now = Date.now(), dryRun = false} = {}) {
       debatePurged++;
     }
 
-    const decision = purgeDecision(data);
+    let decision = purgeDecision(data);
+    if (decision === "purge") {
+      const reports = await db.collection("reports")
+          .where("matchId", "==", doc.id).get();
+      const pendingReport = reports.docs.some((r) => r.data().status === "pending");
+      decision = purgeDecision(data, {pendingReport});
+    }
+    if (decision === "hold") {
+      held++;
+      continue;
+    }
     if (decision === "skip") {
       skipped++;
       continue;
@@ -127,6 +142,7 @@ async function purgeExpiredRecordings({now = Date.now(), dryRun = false} = {}) {
       // is just as much a copy of two people's faces as its source.
       await bucket.deleteFiles({prefix: `${RECORDING_PREFIX}/${doc.id}/`, force: true});
       await bucket.deleteFiles({prefix: `${HIGHLIGHT_PREFIX}/${doc.id}/`, force: true});
+      await bucket.deleteFiles({prefix: `match_reviews/${doc.id}/`, force: true});
       await doc.ref.set({
         recording: {
           purged: true,
@@ -143,7 +159,7 @@ async function purgeExpiredRecordings({now = Date.now(), dryRun = false} = {}) {
     purged++;
   }
 
-  return {purged, kept, skipped, debatePurged,
+  return {purged, kept, skipped, held, debatePurged,
     cutoff: cutoff.toISOString(), dryRun};
 }
 
