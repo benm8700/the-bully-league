@@ -566,7 +566,17 @@ class _MatchScreenState extends State<MatchScreen>
     _violationIAmReporter = iAmReporter;
     _ticker?.cancel();
     _battleTick?.cancel();
+    // Show "Match ended" NOW. The clean-up below is four network calls; while
+    // they ran, the battle screen sat there with its clock stopped and read
+    // as a freeze (tester report, 2026-12-28).
+    if (mounted) setState(() {});
+    unawaited(_violationCleanup(reason, iAmReporter));
+  }
 
+  /// The network half of [_handleContentViolation], run after the screen has
+  /// already switched. Every step is bounded and best-effort.
+  Future<void> _violationCleanup(String reason, bool iAmReporter) async {
+    const limit = Duration(seconds: 10);
     if (iAmReporter) {
       final myFirebaseUid = FirebaseAuth.instance.currentUser?.uid;
       if (myFirebaseUid != null) {
@@ -584,7 +594,7 @@ class _MatchScreenState extends State<MatchScreen>
                 'Automatically detected by live visual content moderation: $reason',
             'status': 'pending',
             'createdAt': FieldValue.serverTimestamp(),
-          });
+          }).timeout(limit);
         } catch (e) {
           debugPrint('Failed to auto-file content violation report: $e');
         }
@@ -592,7 +602,7 @@ class _MatchScreenState extends State<MatchScreen>
       try {
         await _videoCallService.sendMatchMessage({
           'type': 'matchEndedViolation',
-        });
+        }).timeout(limit);
       } catch (_) {
         // Best-effort - still proceed to leave below even if this drops.
       }
@@ -610,7 +620,7 @@ class _MatchScreenState extends State<MatchScreen>
         widget.pairing.matchId,
         outcome: 'abandoned',
         violation: iAmReporter,
-      );
+      ).timeout(limit);
     } catch (e) {
       // The hourly sweep settles any match still pending after the vote
       // window, so a dropped call here delays cleanup rather than leaving
@@ -619,11 +629,10 @@ class _MatchScreenState extends State<MatchScreen>
     }
 
     try {
-      await _videoCallService.leaveChannel();
+      await _videoCallService.leaveChannel().timeout(limit);
     } catch (_) {
       // Best-effort - UI already reflects the ended match regardless.
     }
-    if (mounted) setState(() {});
   }
 
   void _maybeElectHost() {
@@ -1592,6 +1601,19 @@ class _MatchScreenState extends State<MatchScreen>
     const terminal = {'completed', 'abandoned', 'disqualified'};
     if (status == null || !terminal.contains(status)) return;
     if (_violationEnded) return;
+    // The flagged player's phone normally hears 'matchEndedViolation' over the
+    // call, but that message can be lost as the other phone leaves. The match
+    // document records the violation, so show the same explanation rather
+    // than a bare "no contest".
+    if (data?['contentViolation'] != null) {
+      unawaited(
+        _handleContentViolation(
+          'Reported by the other participant.',
+          iAmReporter: false,
+        ),
+      );
+      return;
+    }
     // RANKED forfeit: the opponent claimed it because THIS player left (or
     // dropped past the grace). Checked even once the verdict is showing - a
     // returning phone can reach its own verdict before this lands - so the
@@ -2017,11 +2039,12 @@ class _MatchScreenState extends State<MatchScreen>
                         'said - and it doesn\'t mean anyone\'s been banned; a human '
                         'will take a look. If it got it wrong, reach out via Support '
                         '& Feedback on Home.'
-                  : 'The automated visual check flagged something on camera and '
-                        'ended the match. This was NOT your opponent reporting you, '
-                        'and it is never about anything said - only video. If you '
-                        'think it got it wrong, reach out via Support & Feedback on '
-                        'Home.',
+                  : 'Our automated check flagged something on YOUR camera as '
+                        'possible nudity and ended the match. Your opponent did not '
+                        'report you, and it is never about anything said - only '
+                        'video. A person will review it before anything happens to '
+                        'your account. If it got it wrong, reach out via Support & '
+                        'Feedback on Home.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
