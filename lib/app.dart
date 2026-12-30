@@ -20,6 +20,7 @@ import 'screens/auth/signup_screen.dart';
 import 'screens/battles/get_clip_sheet.dart';
 import 'screens/home/main_shell.dart';
 import 'screens/moderation/banned_screen.dart';
+import 'screens/onboarding/battle_rules_screen.dart';
 import 'screens/onboarding/content_policy_screen.dart';
 import 'widgets/neon_dialog.dart';
 
@@ -410,6 +411,29 @@ class _AccountStatusGateState extends State<_AccountStatusGate> {
           return WindowSkinController(
             child: ContentPolicyScreen(uid: widget.uid),
           );
+        }
+        // New-player intro (2026-12-30): three cards on what the app is -
+        // Battle, Judge, Prove yourself. Once per account, only for accounts
+        // created after the cutoff (existing players already know the app).
+        // Finishing or skipping writes `introSeenAt` and this stream
+        // re-renders into MainShell.
+        if (data != null && data['introSeenAt'] == null) {
+          final created = data['createdAt'];
+          if (created is Timestamp &&
+              created.toDate().isAfter(BattleRulesScreen.introCutoff)) {
+            return WindowSkinController(
+              child: BattleRulesScreen(
+                mode: 'intro',
+                onDone: () => FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(widget.uid)
+                    .set({
+                      'introSeenAt': FieldValue.serverTimestamp(),
+                    }, SetOptions(merge: true))
+                    .catchError((_) {}),
+              ),
+            );
+          }
         }
         if (data != null) {
           _registerPushOnce();

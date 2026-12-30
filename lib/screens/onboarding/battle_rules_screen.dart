@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
 import '../../widgets/neon_action_button.dart';
@@ -13,7 +14,12 @@ import '../../widgets/neon_action_button.dart';
 /// Seen-state lives on the user doc (`rulesSeen.<mode>`), so it follows the
 /// account to a new phone. Not a protected field - it is presentation only.
 class BattleRulesScreen extends StatefulWidget {
-  const BattleRulesScreen({super.key, required this.mode, this.replay = false});
+  const BattleRulesScreen({
+    super.key,
+    required this.mode,
+    this.replay = false,
+    this.onDone,
+  });
 
   /// 'ranked', 'friend' or 'improv' (any Face-Off, ranked or with a
   /// friend). Anything else falls back to the ranked cards.
@@ -23,8 +29,16 @@ class BattleRulesScreen extends StatefulWidget {
   /// is recorded.
   final bool replay;
 
+  /// When set, the screen is mounted as a ROOT page (the new-player intro
+  /// gate in app.dart) rather than pushed, so finishing or skipping calls
+  /// this instead of popping.
+  final VoidCallback? onDone;
+
   /// Modes that have a first-battle walkthrough.
   static const modes = {'ranked', 'friend', 'improv'};
+
+  /// Accounts created before this see no intro (they already know the app).
+  static final introCutoff = DateTime.utc(2026, 12, 30);
 
   /// Shows the rules before the first battle in [mode], once per account.
   /// Completes when the player is done (or immediately if already seen).
@@ -70,10 +84,16 @@ class BattleRulesScreen extends StatefulWidget {
 }
 
 class _Card {
-  const _Card(this.icon, this.title, this.body);
+  const _Card(this.icon, this.title, this.body, {this.accent, this.title2});
   final IconData icon;
   final String title;
   final String body;
+
+  /// Per-card colour (the intro cards each wear their activity colour).
+  final Color? accent;
+
+  /// An optional second title line, drawn in gold (the intro's last card).
+  final String? title2;
 }
 
 class _BattleRulesScreenState extends State<BattleRulesScreen> {
@@ -106,7 +126,36 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
     ),
   ];
 
-  List<_Card> get _cards => widget.mode == 'improv' ? _faceOffCards : [
+  // The new-player intro (2026-12-30, developer's wording): what the app is,
+  // shown once after "Before you roast". Battle rules stay separate.
+  static const _introCards = [
+    _Card(
+      Icons.mic,
+      'Battle',
+      'Roast a friend or a stranger, live on video. '
+          '3 rounds, 15 seconds a turn.',
+      accent: kBrandPink,
+    ),
+    _Card(
+      Icons.gavel_rounded,
+      'Judge',
+      "Watch other people's battles and vote on who was funnier. "
+          'Your vote decides the winner.',
+      accent: kJudgeGreen,
+    ),
+    _Card(
+      Icons.emoji_events_rounded,
+      'Prove yourself.',
+      'Test your comedy skills against real people, climb the leaderboard, '
+          'and get your best roasts seen by the world.',
+      accent: kRewardGold,
+      title2: 'Become known.',
+    ),
+  ];
+
+  List<_Card> get _cards => widget.mode == 'intro'
+      ? _introCards
+      : widget.mode == 'improv' ? _faceOffCards : [
     const _Card(
       Icons.swap_horiz_rounded,
       'Take turns roasting',
@@ -147,6 +196,14 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
         curve: Curves.easeOut,
       );
     } else {
+      _finish();
+    }
+  }
+
+  void _finish() {
+    if (widget.onDone != null) {
+      widget.onDone!();
+    } else {
       Navigator.of(context).pop();
     }
   }
@@ -158,15 +215,17 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
     final title = switch (widget.mode) {
       'friend' => 'Roast a Friend',
       'improv' => 'Face-Off',
+      'intro' => 'Welcome',
       _ => 'Ranked',
     };
+    final intro = widget.mode == 'intro';
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Text('$title rules'),
+        title: Text(intro ? 'Welcome' : '$title rules'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: _finish,
             child: Text(widget.replay ? 'Close' : 'Skip'),
           ),
         ],
@@ -179,14 +238,20 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
               child: PageView.builder(
                 controller: _pager,
                 itemCount: cards.length,
-                onPageChanged: (i) => setState(() => _page = i),
+                onPageChanged: (i) {
+                  setState(() => _page = i);
+                  // A little punch on the intro's last card.
+                  if (intro && i == cards.length - 1) {
+                    HapticFeedback.mediumImpact();
+                  }
+                },
                 itemBuilder: (context, i) => _CardView(
                   card: cards[i],
                   step: i + 1,
                   of: cards.length,
                   // Each mode's signpost colour (Ranked purple, Face-Off
                   // cyan); the friend cards keep the brand pink.
-                  accent: switch (widget.mode) {
+                  accent: cards[i].accent ?? switch (widget.mode) {
                     'improv' => kFaceOffCyan,
                     'friend' => kBrandPink,
                     _ => kRankedPurple,
@@ -215,7 +280,13 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
               child: NeonActionButton(
-                label: last ? (widget.replay ? 'Got it' : "Let's battle") : 'Next',
+                label: last
+                    ? (widget.replay
+                        ? 'Got it'
+                        : intro
+                            ? "LET'S GO"
+                            : "Let's battle")
+                    : 'Next',
                 icon: last ? null : Icons.arrow_forward_rounded,
                 onPressed: _next,
               ),
@@ -271,6 +342,15 @@ class _CardView extends StatelessWidget {
             textAlign: TextAlign.center,
             style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
           ),
+          if (card.title2 != null)
+            Text(
+              card.title2!,
+              textAlign: TextAlign.center,
+              style: text.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: kRewardGold,
+              ),
+            ),
           const SizedBox(height: 14),
           Text(
             card.body,

@@ -135,6 +135,12 @@ class RulesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           // The same click-through shown before a first battle in each mode.
           const SizedBox(height: 6),
+          OutlinedButton.icon(
+            onPressed: () => BattleRulesScreen.open(context, 'intro'),
+            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+            label: const Text('Quick tour of the app'),
+          ),
+          const SizedBox(height: 16),
           Text(
             'Rules for each battle',
             style: Theme.of(context).textTheme.labelLarge,

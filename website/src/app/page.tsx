@@ -48,6 +48,11 @@ function Hero() {
             clock&apos;s on you. The crowd votes the winner — and you climb the
             ranks or eat the loss.
           </p>
+          <p className="mx-auto mt-3 max-w-xl text-[15px] font-semibold leading-relaxed text-foreground lg:mx-0">
+            The Bully League provides a platform for aspiring comedians and
+            funny people to test out their comedic skills, win money and
+            prizes, and become known to the world.
+          </p>
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row lg:items-start lg:justify-start">
             <StoreCta />
             <Link
