@@ -1237,7 +1237,7 @@ class _PlayWatchDoors extends StatelessWidget {
     // card below are all the same size/shape. A slim side margin so they aren't
     // jammed to the edges and the glow has room.
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         children: [
           // ONE BATTLE DOOR (2026-12-29, developer's call): Roast a Friend,

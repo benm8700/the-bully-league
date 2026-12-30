@@ -48,14 +48,14 @@ class _BattleChooserScreenState extends State<BattleChooserScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Battle')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           HomeActionCard(
             label: 'ROAST A FRIEND',
             icon: HomeActionCard.neonIcon(Icons.group, kBrandPink),
             accent: kBrandPink,
             accentEnd: kBrandPink,
-            subtitle: 'Roast battle or Face-Off, vs someone you know',
+            subtitle: 'Challenge someone you know',
             onTap: () => Navigator.of(
               context,
             ).push(MaterialPageRoute(builder: (_) => const ChallengeScreen())),

@@ -63,113 +63,176 @@ class HomeActionCard extends StatelessWidget {
   /// When set, a small "?" in the top-right corner opens a brief explainer.
   final VoidCallback? onInfo;
 
-  static const double _radius = 18;
+  static const double _radius = 24;
 
-  /// The door's icon. DESIGN SYSTEM v2 (2026-12-29): a plain icon in the
-  /// activity colour, no glow - the card draws its tinted tile.
+  /// One shared height for every door (the original big, touchable boxes -
+  /// restored 2026-12-29 after v2 had shrunk them into list rows). Width fills
+  /// the parent so the doors line up with the cards below them.
+  static const double _boxHeight = 116;
+
+  /// The door's big icon in the activity colour. DESIGN SYSTEM v2: no glow.
   static Widget neonIcon(IconData icon, Color color) =>
-      Icon(icon, color: color, size: 28);
+      Icon(icon, color: color, size: 48);
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    // DESIGN SYSTEM v2: every door is the same calm card - dark fill, a thin
-    // edge in the activity colour, a tinted icon tile, white title, grey
-    // subtitle, chevron. The activity colour is a signpost, not a glow
+    // Big centred door, calm colours: dark fill, a thin edge in the activity
+    // colour, big icon in that colour, big word in that colour. No glow or gradient
     // (testers: the glowing gradients competed with everything).
-    final body = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: icon,
+    final labelStyle = TextStyle(
+      fontFamily: p.display,
+      color: accent,
+      fontSize: 33,
+      letterSpacing: 0.5,
+      height: 1.02,
+      fontVariations: [
+        const FontVariation('wght', 700),
+        FontVariation('wdth', p.displayWidth),
+        const FontVariation('opsz', 33),
+      ],
+    );
+
+    // The icon + word shrink to fit the space between the top line (2x) and
+    // the bottom subtitle, so a two-line title never runs into either.
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(
+        14,
+        footer != null ? 30 : 12,
+        onInfo != null ? 30 : 14,
+        subtitle != null ? 30 : 12,
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(width: 16),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 190),
+                child: Text(
+                  label,
+                  style: labelStyle,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (footer != null) ...[footer!, const SizedBox(height: 4)],
-                // Shrinks to fit rather than cutting off ("ROAST A FRI...").
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    label.replaceAll('\n', ' '),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: p.display,
-                      color: Colors.white,
-                      fontSize: 22,
-                      height: 1.05,
-                      letterSpacing: 0.4,
-                      fontVariations: const [FontVariation('wght', 800)],
+        ),
+      ),
+    );
+
+    final box = Material(
+      color: kCard.withValues(alpha: 0.94),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(_radius),
+        side: BorderSide(
+          color: accent.withValues(alpha: enabled ? 0.75 : 0.3),
+          width: 1.6,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: Opacity(opacity: enabled ? 1 : 0.55, child: content),
+          ),
+          if (footer != null)
+            Positioned(
+              top: 11,
+              left: 0,
+              right: 0,
+              child: Align(alignment: Alignment.center, child: footer!),
+            ),
+          if (subtitle != null)
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 9,
+              child: IgnorePointer(
+                child: Text(
+                  subtitle!,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: kMutedText,
+                    fontSize: 12.5,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ),
+          if (badge != null) ...[
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.5)),
+              ),
+            ),
+            IgnorePointer(child: badge!),
+          ],
+          Positioned.fill(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: enabled ? onTap : null,
+                splashColor: accent.withValues(alpha: 0.16),
+                highlightColor: accent.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          if (onInfo != null)
+            Positioned(
+              top: 3,
+              right: 3,
+              child: Material(
+                color: Colors.transparent,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onInfo,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Container(
+                      width: 27,
+                      height: 27,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: accent.withValues(alpha: 0.18),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.8),
+                          width: 1.3,
+                        ),
+                      ),
+                      child: const Text(
+                        '?',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          height: 1.0,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: kMutedText,
-                      fontSize: 13,
-                      height: 1.25,
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          if (onInfo != null)
-            IconButton(
-              tooltip: 'What is this?',
-              onPressed: onInfo,
-              icon: const Icon(Icons.help_outline_rounded, size: 20),
-              color: kMutedText,
-              visualDensity: VisualDensity.compact,
-            )
-          else
-            const Icon(Icons.chevron_right_rounded, color: kMutedText),
         ],
       ),
     );
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 96),
-      child: Material(
-        color: kCard.withValues(alpha: 0.94),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(_radius),
-          side: BorderSide(
-            color: accent.withValues(alpha: enabled ? 0.7 : 0.3),
-            width: 1.5,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          splashColor: accent.withValues(alpha: 0.14),
-          highlightColor: accent.withValues(alpha: 0.08),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Opacity(opacity: enabled ? 1 : 0.55, child: body),
-              if (badge != null) IgnorePointer(child: badge!),
-            ],
-          ),
-        ),
+    return Align(
+      alignment: Alignment.center,
+      child: SizedBox(
+        width: double.infinity,
+        height: _boxHeight,
+        child: box,
       ),
     );
   }
