@@ -50,7 +50,7 @@ it quotes can't drift out of sync. Tick items off as they're settled.
       StoreCta.tsx`, "Join the iPhone beta"), and every friend-invite text
       links to the website, so each invite is also a beta invite. At App
       Store launch set `NEXT_PUBLIC_APP_STORE_URL` in Vercel; it wins.
-- [ ] **Delete test accounts before App Store submission**: JudgeTestA/B/C,
+- [ ] **Delete test accounts before App Store submission**: QA_Visual (qa.visual@example.com, made 2026-12-29 for screen checks), JudgeTestA/B/C,
       timmy, and any other test logins. (InviteTest1 DELETED 2026-12-06
       through the app's own Delete my account - the device test of account
       deletion; auth, profile, private phone, phone index and username claim

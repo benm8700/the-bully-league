@@ -455,10 +455,10 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                         pulse: true,
                         leading: const Icon(
                           Icons.sports_mma_rounded,
-                          color: Color(0xFFFF2E7E),
+                          color: Color(0xFFFF2E9A),
                           size: 24,
                           shadows: [
-                            Shadow(color: Color(0xFFFF2E7E), blurRadius: 10),
+                            Shadow(color: Color(0xFFFF2E9A), blurRadius: 10),
                           ],
                         ),
                         title: '${c['toUsername']} accepted your challenge',
@@ -512,9 +512,10 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                 Text('Who are you roasting?', style: text.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  "Pick a friend from your contacts. If they aren't on The "
-                  "Bully League yet, we'll text them a link to join, and your "
-                  'challenge will be waiting. Strangers judge it and tell you '
+                  "Type their phone number or username, or pick from your "
+                  "contacts. If they aren't on The Bully League yet, we'll "
+                  'text them a link to join, and your challenge will be '
+                  'waiting. Strangers judge it and tell you '
                   'who won. It never touches your rank.',
                   style: text.bodySmall,
                 ),
@@ -525,11 +526,11 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   onChanged: _busy ? null : (v) => setState(() => _private = v),
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  activeThumbColor: const Color(0xFFFF2E7E),
+                  activeThumbColor: const Color(0xFFFF2E9A),
                   secondary: Icon(
                     _private ? Icons.lock_rounded : Icons.lock_open_rounded,
                     size: 20,
-                    color: _private ? const Color(0xFFFF2E7E) : Colors.white54,
+                    color: _private ? const Color(0xFFFF2E9A) : Colors.white54,
                   ),
                   title: const Text(
                     'Keep it private',
@@ -540,18 +541,9 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                NeonActionButton(
-                  label: 'Find friends from contacts',
-                  icon: Icons.contacts_rounded,
-                  busy: _busy,
-                  onPressed: _fromContacts,
-                ),
-                const SizedBox(height: 28),
-                Text(
-                  'Or type a phone number or username',
-                  style: text.labelMedium,
-                ),
-                const SizedBox(height: 8),
+                // DESIGN SYSTEM v2 (2026-12-29): Send challenge is the ONE main
+                // (pink) button; contacts is the small grey secondary under it
+                // (tester: the big glowing contacts button was too much).
                 TextField(
                   controller: _controller,
                   textInputAction: TextInputAction.send,
@@ -565,13 +557,10 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   onSubmitted: (_) => _send(),
                 ),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _send(),
-                  icon: const Icon(Icons.local_fire_department_rounded),
-                  label: const Text('Send challenge'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                  ),
+                NeonActionButton(
+                  label: 'Send challenge',
+                  busy: _busy,
+                  onPressed: () => _send(),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
@@ -582,6 +571,12 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _fromContacts,
+                  icon: const Icon(Icons.contacts_rounded, size: 18),
+                  label: const Text('Find friends from contacts'),
+                ),
                 // Recent opponents - tap to re-challenge without retyping.
                 // BELOW the input on purpose: the list loads asynchronously,
                 // and above the field it pushed the box down mid-typing so the

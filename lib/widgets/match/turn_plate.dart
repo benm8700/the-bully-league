@@ -69,7 +69,7 @@ class TurnPlate extends StatelessWidget {
       TurnMood.theirs => const [Color(0xD80C0812), Color(0xD80C0812)],
     };
     final glow = switch (mood) {
-      TurnMood.mine => const Color(0x73FF2E7E),
+      TurnMood.mine => const Color(0x73FF2E9A),
       TurnMood.warning => const Color(0x8CFF2D3A),
       TurnMood.lastWord => const Color(0x80F4C838),
       TurnMood.theirs => const Color(0x00000000),
@@ -383,7 +383,7 @@ class MicFlash extends StatelessWidget {
                 gradient: LinearGradient(
                   colors: mine
                       ? const [
-                          Color(0x00FF2E7E),
+                          Color(0x00FF2E9A),
                           BattleScorebug.pink,
                           BattleScorebug.magenta,
                           Color(0x00C21FD8),
@@ -398,7 +398,7 @@ class MicFlash extends StatelessWidget {
                 ),
                 boxShadow: mine
                     ? const [
-                        BoxShadow(color: Color(0x99FF2E7E), blurRadius: 40),
+                        BoxShadow(color: Color(0x99FF2E9A), blurRadius: 40),
                       ]
                     : null,
               ),

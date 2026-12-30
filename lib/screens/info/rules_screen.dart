@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../onboarding/tutorial_screen.dart';
 import '../support/support_screen.dart';
+import '../onboarding/battle_rules_screen.dart';
 
 /// "How it works" - the single Home entry point that replaced the separate
 /// Rules button and help menu. Plain, on-brand, and short: a new player wants
@@ -121,7 +122,7 @@ class RulesScreen extends StatelessWidget {
             style: text.bodyMedium?.copyWith(height: 1.4),
           ),
           const SizedBox(height: 16),
-          FilledButton.tonalIcon(
+          OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const TutorialScreen(replay: true),
@@ -130,6 +131,25 @@ class RulesScreen extends StatelessWidget {
             style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
             icon: const Icon(Icons.school_outlined, size: 20),
             label: const Text('Walk me through a battle'),
+          ),
+          const SizedBox(height: 10),
+          // The same click-through shown before a first battle in each mode.
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => BattleRulesScreen.open(context, 'ranked'),
+                  child: const Text('Ranked rules'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => BattleRulesScreen.open(context, 'friend'),
+                  child: const Text('Friend rules'),
+                ),
+              ),
+            ],
           ),
 
           // Support lives here now too (it used to share the help menu).

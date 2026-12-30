@@ -63,309 +63,114 @@ class HomeActionCard extends StatelessWidget {
   /// When set, a small "?" in the top-right corner opens a brief explainer.
   final VoidCallback? onInfo;
 
-  static const double _radius = 24;
-  static const double _border = 2.2;
+  static const double _radius = 18;
 
-  /// One shared size for all three boxes, so they're equal.
-  static const double _boxWidth = 288;
-  static const double _boxHeight = 116;
-
-  /// A big glowing Material icon for the box - a tight core glow plus a soft
-  /// wide halo, so it reads as a lit element rather than a flat glyph.
-  static Widget neonIcon(IconData icon, Color color) => Icon(
-    icon,
-    color: color,
-    size: 48,
-    shadows: [
-      Shadow(color: color, blurRadius: 10),
-      Shadow(color: color.withValues(alpha: 0.6), blurRadius: 24),
-    ],
-  );
+  /// The door's icon. DESIGN SYSTEM v2 (2026-12-29): a plain icon in the
+  /// activity colour, no glow - the card draws its tinted tile.
+  static Widget neonIcon(IconData icon, Color color) =>
+      Icon(icon, color: color, size: 28);
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final labelStyle = TextStyle(
-      fontFamily: p.display,
-      color: accent,
-      fontSize: 33,
-      letterSpacing: 0.5,
-      height: 1.02,
-      fontVariations: [
-        const FontVariation('wght', 700),
-        FontVariation('wdth', p.displayWidth),
-        const FontVariation('opsz', 33),
-      ],
-      shadows: [Shadow(color: accent.withValues(alpha: 0.5), blurRadius: 12)],
-    );
-
-    // Centred icon + word.
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+    // DESIGN SYSTEM v2: every door is the same calm card - dark fill, a thin
+    // edge in the activity colour, a tinted icon tile, white title, grey
+    // subtitle, chevron. The activity colour is a signpost, not a glow
+    // (testers: the glowing gradients competed with everything).
+    final body = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          icon,
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: icon,
+          ),
           const SizedBox(width: 16),
-          Flexible(
-            child: Text(
-              label,
-              style: labelStyle,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
-    );
-
-    final box = DecoratedBox(
-      // Two-tone outer glow: a tight lit edge hugging the border, plus a soft
-      // ambient halo. Outside the ClipRRect so it isn't cut off.
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(_radius),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: 0.50),
-            blurRadius: 11,
-            spreadRadius: 0,
-          ),
-          BoxShadow(
-            color: accentEnd.withValues(alpha: 0.24),
-            blurRadius: 26,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_radius),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // 1. The gradient ring fills the whole box (the neon border).
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [accent, accentEnd],
-                  ),
-                ),
-              ),
-            ),
-            // 2. The glassy interior, inset by the border - a vertical depth
-            // gradient (lighter top, darker base) the background shows through.
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.all(_border),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(_radius - _border),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.56),
-                        Colors.black.withValues(alpha: 0.82),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // 3. A soft shadow pooling at the base, so the body has depth.
-            Positioned(
-              bottom: _border,
-              left: _border,
-              right: _border,
-              height: _boxHeight * 0.42,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.vertical(
-                      bottom: Radius.circular(_radius - _border),
-                    ),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.30),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // 4. The top gloss - a glass reflection falling off down the body.
-            Positioned(
-              top: _border,
-              left: _border,
-              right: _border,
-              height: _boxHeight * 0.46,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(_radius - _border),
-                    ),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.13),
-                        Colors.white.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // 5. A crisp hairline glint along the top inner edge (glass rim).
-            Positioned(
-              top: _border + 2,
-              left: _border + 16,
-              right: _border + 16,
-              height: 1.6,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.26),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ),
-            content,
-            // The footer (Play's 2x line) rides along the TOP on its own, so the
-            // centred icon + word are never pushed off the icon's line.
-            if (footer != null)
-              Positioned(
-                top: 11,
-                left: 0,
-                right: 0,
-                child: Align(alignment: Alignment.center, child: footer!),
-              ),
-            // The description sits along the BOTTOM on its own (display serif),
-            // so it fits inside without touching the centred icon + word.
-            if (subtitle != null)
-              Positioned(
-                left: 14,
-                right: 14,
-                bottom: 9,
-                child: IgnorePointer(
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (footer != null) ...[footer!, const SizedBox(height: 4)],
+                // Shrinks to fit rather than cutting off ("ROAST A FRI...").
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
                   child: Text(
-                    subtitle!,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    label.replaceAll('\n', ' '),
+                    maxLines: 1,
                     style: TextStyle(
                       fontFamily: p.display,
-                      color: Colors.white.withValues(alpha: 0.76),
-                      fontSize: 11.5,
-                      height: 1.12,
-                      letterSpacing: 0.1,
-                      fontVariations: [
-                        const FontVariation('wght', 540),
-                        FontVariation('wdth', p.displayWidth),
-                        const FontVariation('opsz', 11.5),
-                      ],
+                      color: Colors.white,
+                      fontSize: 22,
+                      height: 1.05,
+                      letterSpacing: 0.4,
+                      fontVariations: const [FontVariation('wght', 800)],
                     ),
                   ),
                 ),
-              ),
-            // COMING SOON pop-up: a dim scrim over the interior + the pill
-            // centred on top, so it covers the whole button.
-            if (badge != null) ...[
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Padding(
-                    padding: const EdgeInsets.all(_border),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(_radius - _border),
-                      ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: kMutedText,
+                      fontSize: 13,
+                      height: 1.25,
                     ),
                   ),
-                ),
-              ),
-              IgnorePointer(child: badge!),
-            ],
-            // Whole-box ripple + tap, clipped to the rounded box, tinted to the
-            // mode colour so a press feels on-brand.
-            Positioned.fill(
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  // Disabled (onTap null) while COMING SOON, so the box can't be
-                  // pressed - no ripple, no navigation.
-                  onTap: enabled ? onTap : null,
-                  splashColor: accent.withValues(alpha: 0.18),
-                  highlightColor: accent.withValues(alpha: 0.10),
-                ),
-              ),
+                ],
+              ],
             ),
-            // A "?" in the top-right corner (above the main ripple, so its tap
-            // is captured separately) opens a brief explainer. Works even when
-            // the box itself is disabled (Main Stage). Deliberately big and
-            // glowing in the mode's colour so people WANT to tap it - the
-            // explainer is how a new player learns the mode.
-            if (onInfo != null)
-              Positioned(
-                top: 3,
-                right: 3,
-                child: Material(
-                  color: Colors.transparent,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onInfo,
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Container(
-                        width: 27,
-                        height: 27,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: accent.withValues(alpha: 0.24),
-                          border: Border.all(
-                            color: accent.withValues(alpha: 0.95),
-                            width: 1.4,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(alpha: 0.45),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                        child: const Text(
-                          '?',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            height: 1.0,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          if (onInfo != null)
+            IconButton(
+              tooltip: 'What is this?',
+              onPressed: onInfo,
+              icon: const Icon(Icons.help_outline_rounded, size: 20),
+              color: kMutedText,
+              visualDensity: VisualDensity.compact,
+            )
+          else
+            const Icon(Icons.chevron_right_rounded, color: kMutedText),
+        ],
       ),
     );
 
-    // Centre a shared-size box so all three match and stack down the middle.
-    return Align(
-      alignment: Alignment.center,
-      child: SizedBox(width: _boxWidth, height: _boxHeight, child: box),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 96),
+      child: Material(
+        color: kCard.withValues(alpha: 0.94),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_radius),
+          side: BorderSide(
+            color: accent.withValues(alpha: enabled ? 0.7 : 0.3),
+            width: 1.5,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          splashColor: accent.withValues(alpha: 0.14),
+          highlightColor: accent.withValues(alpha: 0.08),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Opacity(opacity: enabled ? 1 : 0.55, child: body),
+              if (badge != null) IgnorePointer(child: badge!),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -394,10 +199,10 @@ void showModeInfo(
   showDialog<void>(
     context: context,
     builder: (ctx) => NeonDialog(
-      backgroundColor: const Color(0xFF191320),
+      backgroundColor: kCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: accent.withValues(alpha: 0.5), width: 1),
+        side: const BorderSide(color: kCardBorder),
       ),
       title: Text(
         title,
@@ -443,10 +248,7 @@ void showModeInfo(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: Text(
-            'Got it',
-            style: TextStyle(color: accent, fontWeight: FontWeight.w700),
-          ),
+          child: const Text('Got it'),
         ),
       ],
     ),

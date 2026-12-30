@@ -32,7 +32,7 @@ class NotificationSettingsScreen extends StatelessWidget {
     _Category(
       key: 'match_found',
       icon: Icons.bolt_rounded,
-      accent: Color(0xFFFF2E7E),
+      accent: Color(0xFFFF2E9A),
       title: 'Your battles',
       description:
           'An opponent is found, a friend challenges you or accepts, the '
@@ -61,7 +61,7 @@ class NotificationSettingsScreen extends StatelessWidget {
     _Category(
       key: 'followed_performer',
       icon: Icons.mic_rounded,
-      accent: Color(0xFFFF2E7E),
+      accent: Color(0xFFFF2E9A),
       title: 'Comedians you follow',
       description:
           'When someone you follow posts a new clip or is battling live.',
@@ -69,14 +69,14 @@ class NotificationSettingsScreen extends StatelessWidget {
     _Category(
       key: 'clip_reminder',
       icon: Icons.movie_creation_rounded,
-      accent: Color(0xFF3D7BFF),
+      accent: Color(0xFFA8A1B2),
       title: 'Your clips',
       description: 'When the clip of your battle is captioned and ready.',
     ),
     _Category(
       key: 'rank_change',
       icon: Icons.trending_up_rounded,
-      accent: Color(0xFF3D7BFF),
+      accent: Color(0xFFA8A1B2),
       title: 'Rank changes',
       description:
           'When you move up or down a rank, or a GOAT spot is in play.',
@@ -110,7 +110,7 @@ class NotificationSettingsScreen extends StatelessWidget {
     _Category(
       key: 'weekly_recap',
       icon: Icons.insights_rounded,
-      accent: Color(0xFF3D7BFF),
+      accent: Color(0xFFA8A1B2),
       title: 'Weekly recap',
       description: 'Your week in battles, once a week.',
       live: false,
@@ -228,28 +228,11 @@ class _PrefCard extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              on ? accent.withValues(alpha: 0.12) : const Color(0xFF15111C),
-              const Color(0xFF0C0A12),
-            ],
-          ),
+          color: const Color(0xFF17141C),
           border: Border.all(
-            color: on
-                ? accent.withValues(alpha: 0.55)
-                : Colors.white.withValues(alpha: 0.08),
+            color: const Color(0xFF2E2836),
             width: 1.3,
           ),
-          boxShadow: on
-              ? [
-                  BoxShadow(
-                    color: accent.withValues(alpha: 0.18),
-                    blurRadius: 14,
-                  ),
-                ]
-              : null,
         ),
         child: Material(
           color: Colors.transparent,
@@ -274,9 +257,6 @@ class _PrefCard extends StatelessWidget {
                       category.icon,
                       size: 20,
                       color: on ? accent : accent.withValues(alpha: 0.4),
-                      shadows: on
-                          ? [Shadow(color: accent, blurRadius: 10)]
-                          : null,
                     ),
                   ),
                   const SizedBox(width: 10),

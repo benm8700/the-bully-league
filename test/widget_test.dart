@@ -25,13 +25,13 @@ void main() {
     expect(find.text('Step 1 of 4'), findsNothing);
     expect(find.widgetWithText(TextFormField, 'Username'), findsNothing);
 
-    await tester.tap(find.widgetWithText(NeonActionButton, "I'M 18 OR OLDER"));
+    await tester.tap(find.widgetWithText(NeonActionButton, "I'm 18 or older"));
     await tester.pumpAndSettle();
 
     expect(find.text('Step 1 of 4'), findsOneWidget);
     expect(find.text('Pick your username'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Username'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Email'), findsNothing);
-    expect(find.widgetWithText(NeonActionButton, 'NEXT'), findsOneWidget);
+    expect(find.widgetWithText(NeonActionButton, 'Next'), findsOneWidget);
   });
 }

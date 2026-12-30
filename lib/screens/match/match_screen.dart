@@ -1387,7 +1387,11 @@ class _MatchScreenState extends State<MatchScreen>
       _flashSub = mine
           ? (b.isLastTurn
                 ? 'LAST WORD · CLOSE IT OUT'
-                : 'ROUND ${b.round} · GO')
+                // One fact at the moment it applies (progressive
+                // disclosure, tester feedback 2026-12-29): how many rounds,
+                // how long - instead of rules under the countdown ring.
+                : 'ROUND ${b.round} OF $_kRapidRounds · '
+                    '${_settings.roundLengthSeconds} SECONDS')
           : null;
       // A buzz only - an audible click would be heard by the mic that just
       // opened and counted as speech.
@@ -1397,7 +1401,7 @@ class _MatchScreenState extends State<MatchScreen>
         HapticFeedback.lightImpact();
       }
       _flashTimer?.cancel();
-      _flashTimer = Timer(const Duration(milliseconds: 750), () {
+      _flashTimer = Timer(const Duration(milliseconds: 1200), () {
         if (mounted) setState(() => _flashMine = null);
       });
     }
@@ -2483,33 +2487,11 @@ class _MatchScreenState extends State<MatchScreen>
                   fontVariations: const [FontVariation('wght', 800)],
                 ),
               ),
-            // The rules, read while you wait (2026-11-14, developer's call).
-            const SizedBox(height: 14),
-            Container(
-              width: 260,
-              padding: const EdgeInsets.only(top: 12),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-                ),
-              ),
-              child: Column(
-                children: [
-                  _ruleLine(1, '$_kRapidRounds rounds. Take turns roasting.'),
-                  _ruleLine(
-                    2,
-                    '${_settings.roundLengthSeconds} seconds a turn. Stop '
-                    'talking and the mic passes.',
-                  ),
-                  _ruleLine(
-                    3,
-                    _isPrivate
-                        ? 'Private battle. No judges, just for fun.'
-                        : 'The crowd picks the winner.',
-                  ),
-                ],
-              ),
-            ),
+            // No rules here any more (tester feedback 2026-12-29): read under
+            // a ticking timer they were skipped. Each fact now shows when it
+            // applies - "ROUND 1 OF 3 · 15 SECONDS" on the mic handoff, "TALK
+            // TO KEEP IT" on silence, the crowd on the end screen - plus the
+            // one-time battle overview before a first battle.
             const SizedBox(height: 10),
             _buildWarmupSkipAbility(),
             _buildWarmupSkip(),
@@ -2529,7 +2511,7 @@ class _MatchScreenState extends State<MatchScreen>
     if (!have || _skipWarmupUsed) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      child: FilledButton.tonalIcon(
+      child: OutlinedButton.icon(
         onPressed: _deploySkipWarmup,
         icon: const Icon(Icons.bolt, size: 16),
         style: FilledButton.styleFrom(
@@ -2573,44 +2555,6 @@ class _MatchScreenState extends State<MatchScreen>
       ),
     );
   }
-
-  Widget _ruleLine(int n, String text) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      children: [
-        Container(
-          width: 24,
-          height: 24,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0x2EFF2E7E),
-            border: Border.all(color: const Color(0x99FF2E7E)),
-          ),
-          child: Text(
-            '$n',
-            style: const TextStyle(
-              color: Color(0xFFFF6FA5),
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              height: 1.3,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 
   /// The self-view's edge: pink on your turn, red while the mic is about to
   /// pass, gold on the last word; none while it isn't your turn.
@@ -2695,11 +2639,13 @@ class _MatchScreenState extends State<MatchScreen>
       label: last ? 'Drop the mic' : 'Done',
       icon: Icons.mic_external_off_rounded,
       compact: true,
+      // A battle moment: keeps its neon (design system v2).
+      lit: true,
       colors: warn
           ? const [Color(0xFFFF2D3A), Color(0xFFB3122A)]
           : last
           ? const [Color(0xFFF6D66B), Color(0xFFD9A21E)]
-          : const [Color(0xFFFF2E7E), Color(0xFFC21FD8)],
+          : const [Color(0xFFFF2E9A), Color(0xFFFF2E9A)],
       glow: warn
           ? BattleScorebug.red
           : last
@@ -3051,13 +2997,11 @@ class _MatchScreenState extends State<MatchScreen>
                 // distinct action from Home rather than two look-alike buttons.
                 SizedBox(
                   width: 260,
-                  child: NeonActionButton(
-                    label: 'Vote on a battle',
-                    icon: Icons.gavel_rounded,
-                    compact: true,
-                    // Green = judging in the colour language.
-                    colors: const [Color(0xFF22C58B), Color(0xFF0E8F6A)],
-                    glow: const Color(0xFF22C58B),
+                  // Secondary action: the grey button (design system v2 -
+                  // activity colours are signposts, never buttons).
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.gavel_rounded, size: 18),
+                    label: const Text('Vote on a battle'),
                     onPressed: () {
                       // Unified judging surface: the Judge tab IS the vote feed -
                       // there is no separate vote queue. Pop the match flow and
@@ -3113,7 +3057,7 @@ class _MatchScreenState extends State<MatchScreen>
                   ),
                 )
               else
-                FilledButton.tonalIcon(
+                OutlinedButton.icon(
                   onPressed: () =>
                       Navigator.of(context).popUntil((route) => route.isFirst),
                   icon: const Icon(Icons.home_outlined),

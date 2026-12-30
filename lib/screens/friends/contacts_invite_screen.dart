@@ -188,7 +188,7 @@ class _ContactsInviteScreenState extends State<ContactsInviteScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: const Color(0xFFFF2E7E)),
+          Icon(icon, size: 22, color: const Color(0xFFFF2E9A)),
           const SizedBox(width: 12),
           Expanded(child: Text(s, style: text.bodyMedium)),
         ],

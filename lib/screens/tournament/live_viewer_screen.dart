@@ -228,8 +228,8 @@ class _LiveViewerScreenState extends State<LiveViewerScreen>
               margin: const EdgeInsets.only(right: 8),
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: Color(0xFFFF2E7E),
-                boxShadow: [BoxShadow(color: Color(0xFFFF2E7E), blurRadius: 8)],
+                color: Color(0xFFFF2E9A),
+                boxShadow: [BoxShadow(color: Color(0xFFFF2E9A), blurRadius: 8)],
               ),
             ),
             Flexible(
@@ -559,7 +559,7 @@ class _LiveViewerScreenState extends State<LiveViewerScreen>
     bool gold = false,
   }) {
     final glow = speaking
-        ? (gold ? const Color(0xFFF4C838) : const Color(0xFFFF2E7E))
+        ? (gold ? const Color(0xFFF4C838) : const Color(0xFFFF2E9A))
         : null;
     // Names sit on the video right beside the strip (2026-11-15, approved
     // mockup A): the top player's at the BOTTOM of their video, the bottom

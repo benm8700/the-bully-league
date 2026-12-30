@@ -140,10 +140,6 @@ class PerformerProfileScreen extends StatelessWidget {
                         style: House.display(size: 34, color: Colors.white)
                             .copyWith(
                               shadows: const [
-                                Shadow(
-                                  color: Color(0xCCFF2E7E),
-                                  blurRadius: 18,
-                                ),
                                 Shadow(color: Colors.black87, blurRadius: 4),
                               ],
                             ),
@@ -203,22 +199,12 @@ class PerformerProfileScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       decoration: BoxDecoration(
-                        color: const Color(0xCC140D1D),
+                        color: const Color(0xF217141C),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: const Color(
-                            0xFFFF2E7E,
-                          ).withValues(alpha: 0.45),
+                          color: const Color(0xFF2E2836),
                           width: 1.2,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFF2E7E,
-                            ).withValues(alpha: 0.22),
-                            blurRadius: 24,
-                          ),
-                        ],
                       ),
                       child: Row(
                         children: [
@@ -305,15 +291,9 @@ class _StudyCard extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: const Color(0xFFB64DFF).withValues(alpha: 0.7),
+                  color: const Color(0xFF2E2836),
                   width: 1.5,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFB64DFF).withValues(alpha: 0.35),
-                    blurRadius: 26,
-                  ),
-                ],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(19),
@@ -333,7 +313,7 @@ class _StudyCard extends StatelessWidget {
               decoration: const BoxDecoration(
                 color: Color(0xCC140D1D),
                 border: Border(
-                  left: BorderSide(color: Color(0xFFFF2E7E), width: 4),
+                  left: BorderSide(color: Color(0xFFFF2E9A), width: 4),
                 ),
               ),
               child: Padding(
@@ -736,18 +716,7 @@ class _HeroAvatar extends StatelessWidget {
             padding: const EdgeInsets.all(_ring),
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              gradient: SweepGradient(
-                colors: [
-                  Color(0xFFFF2E7E),
-                  Color(0xFFB64DFF),
-                  Color(0xFFF4C838),
-                  Color(0xFFFF2E7E),
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(color: Color(0x99FF2E7E), blurRadius: 28),
-                BoxShadow(color: Color(0x66B64DFF), blurRadius: 50),
-              ],
+              color: Color(0xFFFF2E9A),
             ),
             child: Container(
               decoration: const BoxDecoration(

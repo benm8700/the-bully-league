@@ -26,68 +26,26 @@ class BackBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // DESIGN SYSTEM v2 (2026-12-29): still big and easy to hit, but calm - a
+    // dark disc with a thin grey ring, no neon. [contained] kept for callers.
     return Container(
-      width: size,
-      height: size,
-      padding: const EdgeInsets.all(2.5),
+      width: size * 0.85,
+      height: size * 0.85,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFF3B8D), Color(0xFF9B4DFF)],
-        ),
-        // STRONGER GLOW (2026-11-11): a tight hot-pink halo plus a wide
-        // purple bloom, so the button reads as lit neon on any background.
+        color: const Color(0xFF17141C),
+        border: Border.all(color: const Color(0xFF3A3343)),
         boxShadow: contained
-            ? const [
-                BoxShadow(color: Color(0xDDFF3B8D), blurRadius: 8),
-                BoxShadow(
-                  color: Color(0x889B4DFF),
-                  blurRadius: 4,
-                  spreadRadius: 1,
-                ),
-              ]
-            : const [
-                BoxShadow(
-                  color: Color(0xCCFF3B8D),
-                  blurRadius: 12,
-                  spreadRadius: 1,
-                ),
-                BoxShadow(
-                  color: Color(0x889B4DFF),
-                  blurRadius: 26,
-                  spreadRadius: 4,
-                ),
-                BoxShadow(
-                  color: Color(0x99000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 3),
-                ),
-              ],
+            ? null
+            : const [BoxShadow(color: Color(0x99000000), blurRadius: 8)],
       ),
-      child: Container(
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            center: Alignment(-0.3, -0.4),
-            radius: 1.0,
-            colors: [Color(0xFF2A1838), Color(0xFF0E0A16)],
-          ),
-        ),
-        alignment: Alignment.center,
-        // Nudged left a hair so the chevron looks optically centred.
-        child: Padding(
-          padding: EdgeInsets.only(right: size * 0.04),
-          child: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: size * 0.46,
-            color: Colors.white,
-            shadows: const [
-              Shadow(color: Color(0xFFFF3B8D), blurRadius: 10),
-              Shadow(color: Color(0x88FFFFFF), blurRadius: 4),
-            ],
-          ),
+      alignment: Alignment.center,
+      child: Padding(
+        padding: EdgeInsets.only(right: size * 0.04),
+        child: Icon(
+          Icons.arrow_back_ios_new_rounded,
+          size: size * 0.4,
+          color: Colors.white,
         ),
       ),
     );

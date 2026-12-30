@@ -66,8 +66,8 @@ class BattleScorebug extends StatelessWidget {
   final int? mySeed;
   final int? oppSeed;
 
-  static const pink = Color(0xFFFF2E7E);
-  static const magenta = Color(0xFFC21FD8);
+  static const pink = Color(0xFFFF2E9A);
+  static const magenta = Color(0xFFFF2E9A);
   static const red = Color(0xFFFF2D3A);
   static const redDeep = Color(0xFFB3122A);
   static const gold = Color(0xFFF4C838);

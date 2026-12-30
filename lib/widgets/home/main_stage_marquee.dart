@@ -313,9 +313,10 @@ class _MainStageMarqueeState extends State<MainStageMarquee>
                     ],
               stops: const [0, 0.55, 1],
             ),
-            boxShadow: [
-              BoxShadow(color: edge.withValues(alpha: 0.45), blurRadius: 24),
-            ],
+            // v2: glow only while it's actually LIVE (a moment).
+            boxShadow: _live
+                ? [BoxShadow(color: edge.withValues(alpha: 0.45), blurRadius: 24)]
+                : null,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(18),

@@ -186,11 +186,11 @@ class House {
         surfaceTintColor: Colors.transparent,
         elevation: 16,
         modalElevation: 16,
-        shadowColor: const Color(0xAAFF2E7E),
-        dragHandleColor: const Color(0xFFFF2E7E),
+        shadowColor: const Color(0xAAFF2E9A),
+        dragHandleColor: const Color(0xFFFF2E9A),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-          side: BorderSide(color: Color(0xCCFF2E7E), width: 1.5),
+          side: BorderSide(color: Color(0xCCFF2E9A), width: 1.5),
         ),
       ),
       switchTheme: SwitchThemeData(
@@ -201,7 +201,7 @@ class House {
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
-              ? const Color(0xFFFF2E7E)
+              ? const Color(0xFFFF2E9A)
               : const Color(0xFF221C2B),
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
@@ -214,7 +214,7 @@ class House {
               ? const Icon(
                   Icons.check_rounded,
                   size: 16,
-                  color: Color(0xFFFF2E7E),
+                  color: Color(0xFFFF2E9A),
                 )
               : null,
         ),

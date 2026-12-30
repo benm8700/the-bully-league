@@ -433,12 +433,12 @@ class _MainStageBattleScreenState extends State<MainStageBattleScreen>
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: b.floor == _myUid
-                    ? const Color(0xFFFF2E7E)
+                    ? const Color(0xFFFF2E9A)
                     : Colors.white.withValues(alpha: 0.25),
                 width: b.floor == _myUid ? 2 : 1,
               ),
               boxShadow: b.floor == _myUid
-                  ? const [BoxShadow(color: Color(0x8CFF2E7E), blurRadius: 18)]
+                  ? const [BoxShadow(color: Color(0x8CFF2E9A), blurRadius: 18)]
                   : null,
             ),
             child: ClipRRect(
@@ -525,6 +525,7 @@ class _MainStageBattleScreenState extends State<MainStageBattleScreen>
       // Dead-air escape: nothing is forfeited, the battle would end when
       // your clock ran out anyway.
       pill = NeonActionButton(
+        lit: true,
         label: 'Drop the mic',
         icon: Icons.mic_external_off_rounded,
         compact: true,
@@ -534,6 +535,7 @@ class _MainStageBattleScreenState extends State<MainStageBattleScreen>
       );
     } else if (iHoldFloor) {
       pill = NeonActionButton(
+        lit: true,
         label: 'Pass the mic',
         icon: Icons.mic_external_off_rounded,
         compact: true,
@@ -542,6 +544,7 @@ class _MainStageBattleScreenState extends State<MainStageBattleScreen>
     } else {
       final left = b.steals[_myUid] ?? 0;
       pill = NeonActionButton(
+        lit: true,
         label: iAmInterrupting ? 'Cutting in' : 'Interrupt ($left)',
         icon: Icons.bolt_rounded,
         compact: true,
@@ -616,6 +619,7 @@ class _MainStageBattleScreenState extends State<MainStageBattleScreen>
             ),
             const SizedBox(height: 16),
             NeonActionButton(
+        lit: true,
               label: 'Watch the judges decide',
               icon: Icons.gavel_rounded,
               compact: true,

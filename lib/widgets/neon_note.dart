@@ -29,8 +29,8 @@ class NeonNote extends StatelessWidget {
   final Widget? child;
 
   static const judgeGreen = Color(0xFF2EE59D);
-  static const neonBlue = Color(0xFF3D7BFF);
-  static const pink = Color(0xFFFF2E7E);
+  static const neonBlue = Color(0xFFFF2E9A); // v2: blue dropped
+  static const pink = Color(0xFFFF2E9A);
   static const gold = Color(0xFFF8C73B);
 
   @override
@@ -40,13 +40,9 @@ class NeonNote extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 320),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [accent, accentEnd],
-        ),
+        // v2: a thin edge in the note's colour, no neon glow.
+        color: accent.withValues(alpha: 0.6),
         boxShadow: [
-          BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 18),
           BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 12),
         ],
       ),

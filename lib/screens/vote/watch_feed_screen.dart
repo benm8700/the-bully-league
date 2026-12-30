@@ -868,7 +868,7 @@ class _LiveNowCardState extends State<_LiveNowCard>
     duration: const Duration(milliseconds: 1100),
   )..repeat(reverse: true);
 
-  static const _pink = Color(0xFFFF2E7E);
+  static const _pink = Color(0xFFFF2E9A);
   static const _red = Color(0xFFFF3B3B);
 
   @override
@@ -979,7 +979,7 @@ class _LiveNowCardState extends State<_LiveNowCard>
                     ),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFFF2E7E), Color(0xFFB64DFF)],
+                        colors: [Color(0xFFFF2E9A), Color(0xFFB64DFF)],
                       ),
                       borderRadius: BorderRadius.circular(22),
                       boxShadow: [

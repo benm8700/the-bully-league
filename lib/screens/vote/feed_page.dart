@@ -10,6 +10,7 @@ import '../../core/emoji_ratings.dart';
 import '../../core/services/clip_cache.dart';
 import '../../core/services/follows_service.dart';
 import '../../core/services/watch_feed_service.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/house_theme.dart';
 import '../../widgets/match/watch_strip.dart';
 import '../moderation/report_screen.dart';
@@ -882,8 +883,6 @@ class _FeedPageState extends State<FeedPage> {
 
     final isP1 = winner == m.player1Id;
     final name = isP1 ? m.player1Username : m.player2Username;
-    final color = isP1 ? House.gelRed : House.gelBlue;
-
     // Settled battle: a private "call" on a decided result, no emoji rating.
     // Open ballot: votable once the clip has played to the end (emoji ratings
     // are optional); until then the pill shows greyed with a short line.
@@ -918,7 +917,9 @@ class _FeedPageState extends State<FeedPage> {
             ),
           _VotePill(
             label: m.canVote ? 'Vote for $name' : 'Call it: $name',
-            color: color,
+            // v2: the vote is THE main action - brand pink, not the player's
+            // gel colour (that stays on the picked half's outline/badge).
+            color: kBrandPink,
             enabled: ready && !_submitting,
             onTap: _submit,
           ),
@@ -1700,7 +1701,7 @@ class _FollowBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const pink = Color(0xFFFF2E7E);
+    const pink = Color(0xFFFF2E9A);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {},

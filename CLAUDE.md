@@ -41,6 +41,15 @@ This file gives Claude Code full context on this project. Read this before start
 - **Ranked streak, weekly** (`functions/rankedStreak.js`, hooked in `completeMatch`, ranked only): consecutive Pacific Monday-Sunday weeks with a completed ranked battle. Weekly because a daily ranked streak would break on empty queues. No points.
 - Both shown on Profile (tiles); only the judging streak on Home. `voteStreak` and `rankedStreak` are server-only in `firestore.rules` (voteStreak was client-writable before). Client reads them through `lib/core/streaks.dart` (shows 0 once lapsed).
 
+### Visual system v2 - DECIDED + BUILT 2026-12-29 (committed 2026-12-29, checked on the emulator; not yet in a TestFlight build - build 19) (supersedes the neon notes below where they conflict)
+After two testers (one a product engineer) said everything glows and competes: calm dark base, ONE main button style, activity colours as signposts. Mockup: claude.ai artifact "Two-accent colour mockup" (Version 2 row + "Which pink?").
+- **Brand/action pink = #FF2E9A** (magenta-leaning; replaces #FF2E7E, which read like a dating app). Solid, no pink-to-purple gradients. **No flame icons on buttons** (crown or mic instead).
+- **Three button styles everywhere**: main (solid pink, 52px pill, one per screen), secondary (dark grey #17141C, thin #3A3343 outline, 44px), text link. Gold main button only on reward screens.
+- **Activity colours = signposts only, never buttons**: Roast a Friend pink, Ranked purple #B64DFF, Judge green #2EE59D, rewards/Main Stage gold #F4C838. Used on a door's icon + coloured edge (developer chose coloured edges over fully grey), battle-type chips, section labels. Blue dropped.
+- **Glow only for moments**: your turn, last word, TIME!, LIVE, a win. Never on cards, borders or menus. Battle screen keeps its neon.
+- **Burned-in clip strip uses the new colours** (pink #FF2E9A, Ranked purple #B64DFF in `functions/clipStrip.js`), deployed 2026-12-29; older clips keep the old pink.
+- **First-battle rules click-through** (`battle_rules_screen.dart`): 3 big cards before your first ranked and first friend battle (`users.rulesSeen.<mode>`), replayable from a Rules button on the camera check, bio reveal and How it works; the rules are no longer under the countdown, and the turn flash says "ROUND n OF 3 · 15 SECONDS".
+
 ### Visual system: "neon" (2026-11-11, developer: "make it all uniform")
 - `NeonActionButton` (`lib/widgets/neon_action_button.dart`): the lit pink gradient pill for a screen's ONE main action (Send challenge, Accept). `compact: true` = 52px.
 - `NeonDialog` (`lib/widgets/neon_dialog.dart`): drop-in for `AlertDialog`; EVERY stock pop-up now uses it (neon ring + glow, display-font title, FilledButton -> pink pill). `showNeonSheet` wraps `showModalBottomSheet` the same way (`gold: true` for reward surfaces - Free Rewards is all gold). Use these for anything new.
@@ -129,6 +138,8 @@ Anyone except the two players. 24-hour window after the battle ends. Tap the top
 
 ### Content safety
 Live video: only blatant nudity auto-ends a match. Render-time nudity scan can disqualify a match and pull its clip. A slur list only **warns** the founder in the admin dashboard and never blocks anything (founder-editable word list in `config/moderationWords`). Marketing consent per clip: in / blur / out.
+- **Live check calibration confirmed on a real case (2026-12-29, developer reviewed the footage)**: friend battle f_ibxThSZ4AKf7doHulchM was auto-ended at 1:05 when a tester took his shirt off and touched his nipple - the developer called it a **correct flag** (sexual in nature, even though male). A man simply shirtless often does NOT trip it, and that is fine (just a shirt off). So the current threshold (`adult == VERY_LIKELY` only) is right as-is - do not loosen or tighten it based on this case.
+- **Report review lives in /admin** (built 2026-12-29): Watch the battle (review mp4 built from raw HLS, `functions/reviewVideo.js`), Jump to the flag, then Looks fine / Remove video / Ban (+ remove). Reported battles keep footage until reviewed.
 
 ### Who can watch a battle (decided 2026-11-11)
 - The two players: their own battle, in My Battles. Judges: in the Judge feed, during the 24h voting window only. Live watchers: only when BOTH players left "watch live" on.

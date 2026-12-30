@@ -42,8 +42,8 @@ class IncomingChallengeCard extends StatelessWidget {
   /// to re-challenge you every hour). Hidden when null.
   final VoidCallback? onBlock;
 
-  static const _pink = Color(0xFFFF2E7E);
-  static const _blue = Color(0xFF3D7BFF);
+  static const _pink = Color(0xFFFF2E9A);
+  static const _blue = Color(0xFFFF2E9A); // v2: blue dropped
 
   @override
   Widget build(BuildContext context) {
@@ -228,8 +228,8 @@ class IncomingChallengeStrip extends StatelessWidget {
   /// Shows the small PRIVATE tag beside the countdown.
   final bool isPrivate;
 
-  static const _pink = Color(0xFFFF2E7E);
-  static const _blue = Color(0xFF3D7BFF);
+  static const _pink = Color(0xFFFF2E9A);
+  static const _blue = Color(0xFFFF2E9A); // v2: blue dropped
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +310,7 @@ class IncomingChallengeStrip extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(999),
                       gradient: const LinearGradient(
-                        colors: [_pink, Color(0xFFC21FD8)],
+                        colors: [_pink, Color(0xFFFF2E9A)],
                       ),
                       boxShadow: [
                         BoxShadow(
@@ -359,7 +359,7 @@ class NeonAlertStrip extends StatelessWidget {
     this.subtitle,
     this.pillLabel,
     required this.onTap,
-    this.colors = const [Color(0xFFFF2E7E), Color(0xFF3D7BFF)],
+    this.colors = const [Color(0xFFFF2E9A), Color(0xFFFF2E9A)],
     this.pulse = false,
   });
 
@@ -382,12 +382,10 @@ class NeonAlertStrip extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(colors: colors),
-        boxShadow: [
-          BoxShadow(
-            color: hot.withValues(alpha: pulse ? 0.5 : 0.25),
-            blurRadius: pulse ? 18 : 10,
-          ),
-        ],
+        // v2: glow only for a battle waiting RIGHT NOW (a moment).
+        boxShadow: pulse
+            ? [BoxShadow(color: hot.withValues(alpha: 0.5), blurRadius: 18)]
+            : null,
       ),
       padding: const EdgeInsets.all(1.5),
       child: Material(
@@ -443,7 +441,7 @@ class NeonAlertStrip extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(999),
                       gradient: LinearGradient(
-                        colors: [hot, const Color(0xFFC21FD8)],
+                        colors: [hot, const Color(0xFFFF2E9A)],
                       ),
                       boxShadow: [
                         BoxShadow(

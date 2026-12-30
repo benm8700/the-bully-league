@@ -742,7 +742,7 @@ class _DayPassOfferState extends State<_DayPassOffer> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FilledButton.tonal(
+          OutlinedButton(
             onPressed: _busy ? null : _buy,
             child: Text('Battle any time today - $price points'),
           ),
@@ -1015,7 +1015,7 @@ class _ActiveMatchBannerState extends State<_ActiveMatchBanner>
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: NeonAlertStrip(
-        colors: const [Color(0xFFB45CFF), Color(0xFF3D7BFF)],
+        colors: const [Color(0xFFB45CFF), Color(0xFFB45CFF)],
         leading: const SizedBox(
           width: 20,
           height: 20,
@@ -1044,9 +1044,9 @@ class _ActiveMatchBannerState extends State<_ActiveMatchBanner>
         pulse: true,
         leading: const Icon(
           Icons.sports_mma_rounded,
-          color: Color(0xFFFF2E7E),
+          color: Color(0xFFFF2E9A),
           size: 24,
-          shadows: [Shadow(color: Color(0xFFFF2E7E), blurRadius: 10)],
+          shadows: [Shadow(color: Color(0xFFFF2E9A), blurRadius: 10)],
         ),
         title: switch (_pending?.origin) {
           'standing' => 'Someone took up your challenge',
@@ -1329,7 +1329,7 @@ class _PlayWatchDoors extends StatelessWidget {
 
 /// The neon pill colours for the Home doors: PLAY pink -> blue, WATCH purple ->
 /// blue (Main Stage uses gold, set in main_stage_card.dart).
-const Color _kPlayPink = Color(0xFFFF2E7E);
+const Color _kPlayPink = Color(0xFFFF2E9A);
 const Color _kFriendGreen = Color(0xFF2EE59D);
 const Color _kWatchPurple = Color(0xFFB64DFF);
 const Color _kNeonBlue = Color(0xFF3D7BFF);
@@ -1482,14 +1482,14 @@ class _BattleReadyBanner extends StatelessWidget {
         if (setupStepsNeeded(snap.data!.data()).isEmpty) {
           return const SizedBox.shrink();
         }
-        final scheme = Theme.of(context).colorScheme;
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Material(
-            color: scheme.primary.withValues(alpha: 0.16),
+            // v2: a calm grey card; the icon is the Ranked signpost colour.
+            color: kCard.withValues(alpha: 0.94),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: scheme.primary.withValues(alpha: 0.6)),
+              side: const BorderSide(color: kCardBorder),
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
@@ -1498,7 +1498,7 @@ class _BattleReadyBanner extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
-                    Icon(Icons.videocam, color: scheme.primary),
+                    const Icon(Icons.videocam, color: kRankedPurple),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -1554,9 +1554,9 @@ class _MyPhotoButton extends StatelessWidget {
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFFF3B8D), width: 2),
+                  border: Border.all(color: const Color(0xFFFF3BA6), width: 2),
                   boxShadow: const [
-                    BoxShadow(color: Color(0x80FF3B8D), blurRadius: 10),
+                    BoxShadow(color: Color(0x80FF3BA6), blurRadius: 10),
                   ],
                 ),
                 child: PlayerAvatar(name: name, photoUrl: photo, size: 36),

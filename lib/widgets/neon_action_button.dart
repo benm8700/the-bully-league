@@ -2,40 +2,46 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// THE BIG NEON CALL-TO-ACTION (2026-11-11, developer: "Send challenge looks
-/// super stock"). The filled sibling of the Home doors (home_action_card.dart):
-/// a lit hot-pink -> magenta gradient body, a glass gloss across the top, a
-/// two-tone neon glow, the display serif in caps, and a small press-in
-/// animation. Use for the ONE main action on a screen.
+/// THE MAIN BUTTON - one per screen (design system v2, 2026-12-29).
+///
+/// Testers found the old lit gradient + gloss + glow competed with everything
+/// else on screen, so the everyday main action is now a plain SOLID pill in
+/// the brand pink (#FF2E9A), the same shape and size on every page. Glow is
+/// for moments only: battle-screen buttons pass [lit] to keep their neon.
+/// Gold buttons (rewards) pass gold [colors]; text turns dark on light fills.
 class NeonActionButton extends StatefulWidget {
   const NeonActionButton({
     super.key,
     required this.label,
     required this.onPressed,
-    this.icon = Icons.local_fire_department_rounded,
+    this.icon,
     this.busy = false,
-    this.colors = const [Color(0xFFFF2E7E), Color(0xFFC21FD8)],
-    this.glow = const Color(0xFF3D7BFF),
+    this.colors = const [kBrandPink],
+    this.glow = kBrandPink,
     this.compact = false,
+    this.lit = false,
   });
 
-  /// A shorter (52px) version for inside cards.
+  /// A shorter (48px) version for inside cards.
   final bool compact;
 
   final String label;
-  final IconData icon;
+  final IconData? icon;
 
-  /// Null disables the button (dimmed, no glow).
+  /// Null disables the button (dimmed).
   final VoidCallback? onPressed;
 
   /// Shows a spinner in place of the label.
   final bool busy;
 
-  /// Body gradient, left to right.
+  /// Fill colour (the first entry; a second entry only matters when [lit]).
   final List<Color> colors;
 
-  /// The cooler outer halo colour.
+  /// Halo colour when [lit].
   final Color glow;
+
+  /// A big moment (battle screen): keep the neon gradient and glow.
+  final bool lit;
 
   @override
   State<NeonActionButton> createState() => _NeonActionButtonState();
@@ -48,45 +54,33 @@ class _NeonActionButtonState extends State<NeonActionButton> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final enabled = widget.onPressed != null && !widget.busy;
-    const radius = 20.0;
-    final height = widget.compact ? 52.0 : 64.0;
-    final hot = widget.colors.first;
+    final height = widget.compact ? 48.0 : 52.0;
+    final fill = widget.colors.first;
+    final ink = fill.computeLuminance() > 0.5
+        ? const Color(0xFF1A1300)
+        : Colors.white;
 
     final label = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(
-          widget.icon,
-          color: Colors.white,
-          size: widget.compact ? 21 : 26,
-          shadows: const [Shadow(color: Color(0xAAFFFFFF), blurRadius: 10)],
-        ),
-        const SizedBox(width: 10),
+        if (widget.icon != null) ...[
+          Icon(widget.icon, color: ink, size: widget.compact ? 19 : 21),
+          const SizedBox(width: 8),
+        ],
         Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.center,
             child: Text(
-              widget.label.toUpperCase(),
+              widget.label,
               maxLines: 1,
               softWrap: false,
               style: TextStyle(
                 fontFamily: p.display,
-                color: Colors.white,
-                fontSize: widget.compact ? 18 : 22,
-                letterSpacing: widget.compact ? 1.2 : 1.6,
+                color: ink,
+                fontSize: widget.compact ? 16 : 17,
+                letterSpacing: 0.3,
                 height: 1,
-                fontVariations: [
-                  const FontVariation('wght', 800),
-                  FontVariation('wdth', p.displayWidth),
-                ],
-                shadows: const [
-                  Shadow(
-                    color: Color(0x66000000),
-                    blurRadius: 4,
-                    offset: Offset(0, 2),
-                  ),
-                ],
+                fontVariations: const [FontVariation('wght', 700)],
               ),
             ),
           ),
@@ -111,108 +105,34 @@ class _NeonActionButtonState extends State<NeonActionButton> {
             duration: const Duration(milliseconds: 150),
             child: Container(
               height: height,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(radius),
-                boxShadow: enabled
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: ShapeDecoration(
+                shape: const StadiumBorder(),
+                color: widget.lit ? null : fill,
+                gradient: widget.lit && widget.colors.length > 1
+                    ? LinearGradient(colors: widget.colors)
+                    : null,
+                shadows: widget.lit && enabled
                     ? [
                         BoxShadow(
-                          color: hot.withValues(alpha: _down ? 0.75 : 0.55),
-                          blurRadius: _down ? 14 : 18,
-                          offset: const Offset(0, 4),
-                        ),
-                        BoxShadow(
-                          color: widget.glow.withValues(alpha: 0.28),
-                          blurRadius: 32,
-                          spreadRadius: 1,
+                          color: widget.glow.withValues(alpha: 0.55),
+                          blurRadius: 18,
+                          offset: const Offset(0, 3),
                         ),
                       ]
                     : null,
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(radius),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Body.
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: widget.colors,
+              child: Center(
+                child: widget.busy
+                    ? SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: ink,
                         ),
-                      ),
-                    ),
-                    // Depth: darker toward the base.
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x00000000), Color(0x40000000)],
-                        ),
-                      ),
-                    ),
-                    // Glass gloss across the top half.
-                    Align(
-                      alignment: Alignment.topCenter,
-                      child: FractionallySizedBox(
-                        heightFactor: 0.5,
-                        widthFactor: 1,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white.withValues(alpha: 0.28),
-                                Colors.white.withValues(alpha: 0.04),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Bright rim along the top edge.
-                    Positioned(
-                      top: 1.5,
-                      left: 18,
-                      right: 18,
-                      height: 1.5,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.45),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    // Thin light border.
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(radius),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: Center(
-                        child: widget.busy
-                            ? const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : label,
-                      ),
-                    ),
-                  ],
-                ),
+                      )
+                    : label,
               ),
             ),
           ),

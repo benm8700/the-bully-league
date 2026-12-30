@@ -1,3 +1,4 @@
+import '../onboarding/battle_rules_screen.dart';
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -171,7 +172,12 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
   void initState() {
     super.initState();
     _videoCallService = AgoraVideoCallService();
-    _setup();
+    // First battle in this mode: the rules click-through comes first, with
+    // no timer running (tester feedback 2026-12-29). The camera starts after.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await BattleRulesScreen.showIfFirst(context, widget.mode);
+      if (mounted) _setup();
+    });
   }
 
   Future<void> _setup() async {
@@ -503,7 +509,17 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Pre-Match Check')),
+      appBar: AppBar(
+        title: const Text('Pre-Match Check'),
+        actions: [
+          if (BattleRulesScreen.modes.contains(widget.mode))
+            TextButton.icon(
+              onPressed: () => BattleRulesScreen.open(context, widget.mode),
+              icon: const Icon(Icons.menu_book_outlined, size: 18),
+              label: const Text('Rules'),
+            ),
+        ],
+      ),
       body: _error != null
           ? _buildErrorUi()
           : !_initialized

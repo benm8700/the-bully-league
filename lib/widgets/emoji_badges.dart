@@ -191,9 +191,6 @@ class _EmojiMedal extends StatelessWidget {
               : Colors.white.withValues(alpha: 0.14),
           width: 2,
         ),
-        boxShadow: earned
-            ? [BoxShadow(color: accent.withValues(alpha: 0.30), blurRadius: 10)]
-            : null,
       ),
       child: Center(
         child: Opacity(

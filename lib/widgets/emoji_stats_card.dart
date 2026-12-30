@@ -210,9 +210,6 @@ class _Medal extends StatelessWidget {
               : Colors.white.withValues(alpha: 0.14),
           width: 2,
         ),
-        boxShadow: earned
-            ? [BoxShadow(color: accent.withValues(alpha: 0.30), blurRadius: 8)]
-            : null,
       ),
       child: Center(
         child: Opacity(

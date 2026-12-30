@@ -91,7 +91,7 @@ class _ContentPolicyScreenState extends State<ContentPolicyScreen> {
                     children: [
                       const SizedBox(height: 12),
                       Icon(
-                        Icons.local_fire_department,
+                        Icons.mic_rounded,
                         size: 44,
                         color: scheme.primary,
                       ),

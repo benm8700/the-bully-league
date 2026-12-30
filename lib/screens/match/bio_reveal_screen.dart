@@ -10,6 +10,7 @@ import '../../widgets/belt_flair.dart';
 import '../../widgets/looping_video.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/match/loadout_panel.dart';
+import '../onboarding/battle_rules_screen.dart';
 import 'match_screen.dart';
 import 'matchmaking_screen.dart';
 import '../../widgets/neon_dialog.dart';
@@ -471,6 +472,13 @@ class _BioRevealScreenState extends State<BioRevealScreen> {
           // Report / block before the battle (Apple 1.2). Blocking here
           // cancels this pairing (pre-battle, so no penalty) and goes Home.
           actions: [
+            if (BattleRulesScreen.modes.contains(widget.pairing.mode))
+              IconButton(
+                tooltip: 'Rules',
+                icon: const Icon(Icons.menu_book_outlined),
+                onPressed: () =>
+                    BattleRulesScreen.open(context, widget.pairing.mode),
+              ),
             ReportBlockButton(
               people: [
                 (
@@ -732,7 +740,7 @@ class _BioRevealScreenState extends State<BioRevealScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.local_fire_department_outlined, size: 18),
+                    const Icon(Icons.person_outline_rounded, size: 18),
                     const SizedBox(width: 6),
                     Text(
                       'About them',
@@ -808,7 +816,7 @@ class _BioRevealScreenState extends State<BioRevealScreen> {
             label: _iAmReady ? 'Waiting for opponent' : "I'm ready",
             icon: _iAmReady
                 ? Icons.hourglass_top_rounded
-                : Icons.local_fire_department_rounded,
+                : null,
             onPressed: (_busy || _iAmReady || !_readyArmed) ? null : _onReady,
           ),
           // Only ever offered once the opponent has genuinely gone quiet,

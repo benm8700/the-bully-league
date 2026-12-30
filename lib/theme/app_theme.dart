@@ -1,6 +1,20 @@
 import '../widgets/big_back_button.dart';
 import 'package:flutter/material.dart';
 
+// DESIGN SYSTEM v2 (2026-12-29, after tester feedback - see CLAUDE.md
+// "Visual system v2"). One brand/action pink, gold for rewards, activity
+// colours as signposts only, a calm grey base, glow for moments only.
+const Color kBrandPink = Color(0xFFFF2E9A);
+const Color kRewardGold = Color(0xFFF4C838);
+const Color kRankedPurple = Color(0xFFB64DFF);
+const Color kJudgeGreen = Color(0xFF2EE59D);
+const Color kBgBase = Color(0xFF0E0B14);
+const Color kCard = Color(0xFF17141C);
+const Color kCardBorder = Color(0xFF2E2836);
+const Color kControlBorder = Color(0xFF3A3343);
+const Color kMutedText = Color(0xFFA8A1B2);
+const Color kSoftText = Color(0xFFD8D2E0);
+
 /// The swappable visual identity for The Bully League.
 ///
 /// Five directions live here so the developer can flip through them in the
@@ -301,16 +315,17 @@ ThemeData _build({
     // THE NEON SHEET (2026-11-11): every bottom sheet is dark glass with a
     // pink neon top edge and glow, matching NeonDialog.
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: const Color(0xFF130D1B),
-      modalBackgroundColor: const Color(0xFF130D1B),
+      backgroundColor: kCard,
+      modalBackgroundColor: kCard,
       surfaceTintColor: Colors.transparent,
       elevation: 16,
       modalElevation: 16,
-      shadowColor: const Color(0xAAFF2E7E),
-      dragHandleColor: const Color(0xFFFF2E7E),
+      // v2: calm - a plain border, no pink glow.
+      shadowColor: Colors.black54,
+      dragHandleColor: kControlBorder,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        side: BorderSide(color: Color(0xCCFF2E7E), width: 1.5),
+        side: BorderSide(color: kCardBorder, width: 1),
       ),
     ),
     switchTheme: SwitchThemeData(
@@ -321,12 +336,12 @@ ThemeData _build({
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? const Color(0xFFFF2E7E)
+            ? kBrandPink
             : const Color(0xFF221C2B),
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? const Color(0xFFFF6FAA)
+            ? kBrandPink
             : const Color(0xFF4A4255),
       ),
       thumbIcon: WidgetStateProperty.resolveWith(
@@ -334,7 +349,7 @@ ThemeData _build({
             ? const Icon(
                 Icons.check_rounded,
                 size: 16,
-                color: Color(0xFFFF2E7E),
+                color: kBrandPink,
               )
             : null,
       ),
@@ -354,60 +369,50 @@ ThemeData _build({
       titleTextStyle: disp(18, w: palette.displayWeight - 80, ls: 0.5),
       iconTheme: IconThemeData(color: scheme.onSurfaceVariant),
     ),
-    // NEON EVERYWHERE (2026-11-14, developer: no stock buttons left). Every
-    // plain FilledButton gets the neon pill shape, a glow and a glass gloss
-    // across the top, while keeping any colour a screen sets (gold rewards,
-    // green judging). A screen's ONE main action still uses NeonActionButton
-    // for the full pink gradient.
+    // DESIGN SYSTEM v2 (2026-12-29): THREE button styles, everywhere.
+    //  - FilledButton = the ONE main action: solid brand pink, 52px pill,
+    //    no glow, no gloss. (FilledButton.tonal shares this theme, so tonal
+    //    buttons were turned into OutlinedButtons - the secondary style.)
+    //  - OutlinedButton = secondary: dark grey fill, thin grey outline.
+    //  - TextButton = minor: plain light text.
+    // A screen that sets its own colour (gold on a reward) keeps it.
     filledButtonTheme: FilledButtonThemeData(
-      style:
-          FilledButton.styleFrom(
-            backgroundColor: scheme.primary,
-            foregroundColor: scheme.onPrimary,
-            minimumSize: const Size(0, 52),
-            elevation: 8,
-            shadowColor: scheme.primary.withValues(alpha: 0.7),
-            shape: const StadiumBorder(),
-            textStyle: disp(16, ls: 0.8),
-          ).copyWith(
-            backgroundBuilder: (context, states, child) {
-              if (states.contains(WidgetState.disabled) || child == null) {
-                return child ?? const SizedBox.shrink();
-              }
-              return DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.center,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.22),
-                      Colors.white.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-                child: child,
-              );
-            },
-          ),
+      style: FilledButton.styleFrom(
+        backgroundColor: kBrandPink,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: kCardBorder,
+        minimumSize: const Size(0, 52),
+        elevation: 0,
+        shape: const StadiumBorder(),
+        textStyle: disp(16, ls: 0.3),
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      // Secondary actions: the same pill shape as the neon buttons, with a
-      // soft pink edge instead of a plain grey box.
       style: OutlinedButton.styleFrom(
-        foregroundColor: scheme.onSurface,
-        side: BorderSide(color: scheme.primary.withValues(alpha: 0.55)),
-        minimumSize: const Size(0, 48),
+        foregroundColor: kSoftText,
+        backgroundColor: kCard,
+        side: const BorderSide(color: kControlBorder),
+        minimumSize: const Size(0, 44),
         shape: const StadiumBorder(),
         textStyle: TextStyle(
           fontFamily: bodyFont,
-          fontWeight: FontWeight.w600,
-          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
         ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: scheme.primary),
+      style: TextButton.styleFrom(
+        foregroundColor: kSoftText,
+        textStyle: TextStyle(
+          fontFamily: bodyFont,
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+        ),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: kSoftText),
     ),
     cardTheme: CardThemeData(
       color: scheme.surfaceContainer,
@@ -456,23 +461,20 @@ ThemeData _build({
     // Neon notices (developer, 2026-11-18): every snackbar is a dark glass
     // card with a thin pink neon edge, matching NeonDialog / NeonNote.
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: const Color(0xFF17111F),
+      backgroundColor: kCard,
       contentTextStyle: TextStyle(
         fontFamily: bodyFont,
         color: Colors.white,
         fontSize: 14,
         fontWeight: FontWeight.w500,
       ),
-      actionTextColor: const Color(0xFFFF2E7E),
+      actionTextColor: kBrandPink,
       behavior: SnackBarBehavior.floating,
       elevation: 8,
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: const Color(0xFFFF2E7E).withValues(alpha: 0.6),
-          width: 1.2,
-        ),
+        side: const BorderSide(color: kCardBorder),
       ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -775,24 +777,24 @@ ThemeData _electric() {
 /// "primary action" remain two distinct signals.
 ThemeData _comedyNight() {
   const scheme = ColorScheme.dark(
-    primary: Color(0xFFEA4C6D),
+    primary: kBrandPink,
     onPrimary: Color(0xFFFFFFFF),
-    secondary: Color(0xFF8B5CF6),
+    secondary: kRankedPurple,
     onSecondary: Color(0xFF120A20),
-    surface: Color(0xFF0D0D0F),
+    surface: kBgBase,
     onSurface: Color(0xFFF5F1EC),
-    onSurfaceVariant: Color(0xFFA8A29E),
-    surfaceContainer: Color(0xFF16161A),
-    surfaceContainerHigh: Color(0xFF1F1F24),
-    surfaceContainerHighest: Color(0xFF282830),
-    outline: Color(0xFF3A3A40),
-    outlineVariant: Color(0xFF2A2A2E),
+    onSurfaceVariant: kMutedText,
+    surfaceContainer: kCard,
+    surfaceContainerHigh: Color(0xFF1F1B26),
+    surfaceContainerHighest: Color(0xFF2A2532),
+    outline: kControlBorder,
+    outlineVariant: kCardBorder,
     error: Color(0xFFFF5C6A),
     onError: Color(0xFF2A0A0D),
     inverseSurface: Color(0xFFF5F1EC),
     onInverseSurface: Color(0xFF0D0D0F),
-    primaryContainer: Color(0xFF3A1622),
-    onPrimaryContainer: Color(0xFFFFB3C6),
+    primaryContainer: Color(0xFF3A1430),
+    onPrimaryContainer: Color(0xFFFFB3DA),
   );
   return _build(
     brightness: Brightness.dark,
@@ -800,11 +802,11 @@ ThemeData _comedyNight() {
     bodyFont: 'Inter',
     palette: const AppPalette(
       name: 'Comedy Night',
-      accent: Color(0xFFFF6F90),
-      gaugeFrom: Color(0xFFEA4C6D),
-      gaugeTo: Color(0xFFE8B84B),
-      gelA: Color(0xFFFF6F90),
-      gelB: Color(0xFF8B5CF6),
+      accent: Color(0xFFFF6FB8),
+      gaugeFrom: kBrandPink,
+      gaugeTo: kRewardGold,
+      gelA: Color(0xFFFF6FB8),
+      gelB: kRankedPurple,
       // Fraunces: an elegant high-contrast serif for the display face (rank
       // title, headlines, app bar) - reads premium/editorial, which suits
       // the prestige framing, while its soft/wonk details keep it from being
@@ -816,8 +818,8 @@ ThemeData _comedyNight() {
       radius: 16,
       signature: 'frame',
       live: Color(0xFFFF3B47),
-      reward: Color(0xFFE8B84B),
-      currency: Color(0xFFEEC153),
+      reward: kRewardGold,
+      currency: kRewardGold,
       winner: Color(0xFF4FC98A),
     ),
   );

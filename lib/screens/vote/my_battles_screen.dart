@@ -1072,7 +1072,7 @@ class _BattleCard extends StatelessWidget {
         ),
         const Spacer(),
         if (showClip)
-          FilledButton.tonalIcon(
+          OutlinedButton.icon(
             onPressed: () =>
                 GetClipSheet.show(context, matchId).then((_) => onChanged()),
             icon: const Icon(Icons.ios_share, size: 15),

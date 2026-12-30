@@ -184,7 +184,7 @@ check("the speaker's ring is lit, the other dim", () => {
   const lines = strip().lines.filter((l) => l.includes(ring));
   // A holds the mic 5-12s: A's ring is pink; afterwards dim white.
   const lit = lines.find((l) => l.startsWith("Dialogue: 5,0:00:05.00"));
-  assert.ok(lit.includes("\\1c&H7E2EFF&"));
+  assert.ok(lit.includes("\\1c&H9A2EFF&"));
   const dim = lines.find((l) => l.startsWith("Dialogue: 5,0:00:12.00"));
   assert.ok(dim.includes("\\1c&HFFFFFF&") && dim.includes("\\1a&H80&"));
 });

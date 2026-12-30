@@ -5,6 +5,7 @@ import '../../core/services/daily_reward_service.dart';
 import '../../screens/rewards/daily_reward_sheet.dart';
 import '../daily_quests.dart';
 import '../neon_dialog.dart';
+import '../../theme/app_theme.dart';
 
 /// The Home "Quick Actions" row - three compact cards: Daily Challenges,
 /// Free Rewards, Current Streak.
@@ -289,15 +290,14 @@ class _QuickCard extends StatelessWidget {
   /// instead of the plain accent icon.
   final _FlameState? flame;
 
-  static const Color _cardBg = Color(0xFF0E0C12); // very dark navy/black
+  static const Color _cardBg = kCard;
+  static const Color _gold = Color(0xFFFFC107);
   static const Color _valueGold = Color(0xFFFFC107);
   static const Color _subtext = Color(0xFFA0A0A0);
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final glowAlpha = flame?.glowAlpha ?? 0.14;
-    final glowBlur = flame?.glowBlur ?? 14;
     // Horizontal mini-dashboard card (reference "CARD SIZE IN CONTEXT"):
     // [ icon ] | text  >  - icon left, divider, text, chevron far right.
     return Material(
@@ -309,15 +309,9 @@ class _QuickCard extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: accent.withValues(alpha: 0.55)),
-            boxShadow: [
-              // Restrained accent glow around the card edge.
-              BoxShadow(
-                color: accent.withValues(alpha: glowAlpha * 0.6),
-                blurRadius: 18,
-                spreadRadius: -6,
-              ),
-            ],
+            // v2: neutral tiles - a plain border, no glow. Only a reward
+            // tile keeps a coloured (gold) icon.
+            border: Border.all(color: kCardBorder),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(6, 9, 6, 9),
@@ -333,17 +327,13 @@ class _QuickCard extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        boxShadow: glowAlpha > 0
-                            ? [
-                                BoxShadow(
-                                  color: accent.withValues(alpha: glowAlpha),
-                                  blurRadius: glowBlur,
-                                  spreadRadius: 1,
-                                ),
-                              ]
-                            : null,
+                        boxShadow: null,
                       ),
-                      child: Icon(icon, color: accent, size: flame?.size ?? 24),
+                      child: Icon(
+                        icon,
+                        color: accent == _gold ? _gold : kSoftText,
+                        size: flame?.size ?? 24,
+                      ),
                     ),
                   ),
                 ),

@@ -41,8 +41,8 @@ class WatchStrip extends StatelessWidget {
 
   static const double height = 40;
 
-  static const _pink = Color(0xFFFF2E7E);
-  static const _magenta = Color(0xFFC21FD8);
+  static const _pink = Color(0xFFFF2E9A);
+  static const _magenta = Color(0xFFFF2E9A);
   static const _gold = Color(0xFFF4C838);
   static const _amber = Color(0xFFE59A1A);
   static const _purple = Color(0xFF7B5CFF);
@@ -401,7 +401,7 @@ String battleKindLabel(String? mode, {String? mainStageRound}) {
 Color battleKindColor(String? mode, {bool mainStage = false}) {
   if (mainStage || mode == 'tournament') return const Color(0xFFF4C838);
   return switch (mode) {
-    'friend' => const Color(0xFFFF2E7E),
+    'friend' => const Color(0xFFFF2E9A),
     'improv' => const Color(0xFF0E7C86),
     _ => const Color(0xFFB64DFF),
   };

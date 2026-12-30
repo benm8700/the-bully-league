@@ -75,10 +75,10 @@ const STRIP = {
 
 // ASS colours are &HBBGGRR&.
 const C = {
-  pink: "&H7E2EFF&",
+  pink: "&H9A2EFF&",
   gold: "&H38C8F4&",
   goldEdge: "&H6BD6F6&",
-  purple: "&HFF5C7B&",
+  purple: "&HFF4DB6&",
   white: "&HFFFFFF&",
   dark: "&H06121A&",
   bg: "&H0E070A&",

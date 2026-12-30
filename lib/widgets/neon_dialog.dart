@@ -48,15 +48,14 @@ class NeonDialog extends StatelessWidget {
   /// The ring and glow colour (pink by default).
   final Color accent;
 
-  static const pink = Color(0xFFFF2E7E);
+  static const pink = Color(0xFFFF2E9A);
   static const blue = Color(0xFF3D7BFF);
-  static const magenta = Color(0xFFC21FD8);
+  static const magenta = Color(0xFFFF2E9A);
 
   /// Button styles used inside every neon pop-up and sheet.
   static ThemeData buttonTheme(BuildContext context, {bool gold = false}) {
     final base = Theme.of(context);
     final hot = gold ? const Color(0xFFF8C73B) : pink;
-    final deep = gold ? const Color(0xFFD98A12) : magenta;
     final label = gold ? const Color(0xFF241500) : Colors.white;
     final p = context.palette;
     return base.copyWith(
@@ -81,43 +80,17 @@ class NeonDialog extends StatelessWidget {
               ],
             ),
           ),
-          backgroundBuilder: (context, states, child) {
-            final disabled = states.contains(WidgetState.disabled);
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                gradient: LinearGradient(
-                  colors: disabled
-                      ? const [Color(0xFF3A3242), Color(0xFF2C2534)]
-                      : [hot, deep],
-                ),
-                boxShadow: disabled
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: hot.withValues(alpha: 0.5),
-                          blurRadius: 12,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-              ),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.22),
-                      Colors.white.withValues(alpha: 0.0),
-                    ],
-                    stops: const [0, 0.55],
-                  ),
-                ),
-                child: child,
-              ),
-            );
-          },
+          // v2: a SOLID pill (pink, or gold on reward surfaces), no
+          // gradient, gloss or glow - the same main button as everywhere.
+          backgroundBuilder: (context, states, child) => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              color: states.contains(WidgetState.disabled)
+                  ? const Color(0xFF2E2836)
+                  : hot,
+            ),
+            child: child,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -133,10 +106,11 @@ class NeonDialog extends StatelessWidget {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.white,
-          minimumSize: const Size(0, 46),
+          foregroundColor: const Color(0xFFD8D2E0),
+          backgroundColor: const Color(0xFF17141C),
+          minimumSize: const Size(0, 44),
           shape: const StadiumBorder(),
-          side: BorderSide(color: hot.withValues(alpha: 0.7), width: 1.4),
+          side: const BorderSide(color: Color(0xFF3A3343)),
         ),
       ),
     );
@@ -153,56 +127,22 @@ class NeonDialog extends StatelessWidget {
       child: Theme(
         data: buttonTheme(context),
         child: Container(
+          // v2 (2026-12-29): a calm card - plain border, no neon ring or
+          // glow. [accent] now only tints the icon.
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [accent, blue],
-            ),
-            boxShadow: [
-              BoxShadow(color: accent.withValues(alpha: 0.38), blurRadius: 22),
-              BoxShadow(
-                color: blue.withValues(alpha: 0.2),
-                blurRadius: 40,
-                spreadRadius: 2,
-              ),
+            borderRadius: BorderRadius.circular(24),
+            color: const Color(0xFF17141C),
+            border: Border.all(color: const Color(0xFF2E2836)),
+            boxShadow: const [
+              BoxShadow(color: Color(0x99000000), blurRadius: 24),
             ],
           ),
-          padding: const EdgeInsets.all(1.8),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(24),
             child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFA1C1226), Color(0xFA0B0911)],
-                ),
-              ),
+              decoration: const BoxDecoration(),
               child: Stack(
                 children: [
-                  // Glass gloss along the top.
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: 60,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.white.withValues(alpha: 0.08),
-                              Colors.white.withValues(alpha: 0.0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(22, 22, 22, 14),
                     child: Column(
@@ -215,9 +155,6 @@ class NeonDialog extends StatelessWidget {
                               data: IconThemeData(
                                 color: accent,
                                 size: 34,
-                                shadows: [
-                                  Shadow(color: accent, blurRadius: 14),
-                                ],
                               ),
                               child: icon!,
                             ),
@@ -237,12 +174,6 @@ class NeonDialog extends StatelessWidget {
                               fontVariations: [
                                 const FontVariation('wght', 800),
                                 FontVariation('wdth', p.displayWidth),
-                              ],
-                              shadows: [
-                                Shadow(
-                                  color: accent.withValues(alpha: 0.55),
-                                  blurRadius: 12,
-                                ),
                               ],
                             ),
                             child: title!,

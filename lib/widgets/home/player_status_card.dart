@@ -9,6 +9,7 @@ import '../../core/services/belt_service.dart';
 import '../../screens/profile/profile_screen.dart';
 import '../player_avatar.dart';
 import 'rank_badges.dart';
+import '../../theme/app_theme.dart';
 
 /// The Home Player Status card: one horizontal HUD panel carrying the
 /// player's tier + rank badge + XP progress on the left, and their GLOBAL
@@ -351,71 +352,7 @@ class _PlayerStatusCardState extends State<PlayerStatusCard> with RouteAware {
     // element here). All clipped to the card by the ClipRRect above.
     final content = Stack(
       children: [
-        // Diagonal sheen - a soft band of light across the surface. A touch
-        // brighter than before so the card reads glossy/premium and holds its
-        // own against the game-mode buttons below it.
-        Positioned.fill(
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Colors.transparent,
-                    const Color(0xFFD9A8FF).withValues(alpha: 0.04),
-                    const Color(0xFFE7C6FF).withValues(alpha: 0.11),
-                    const Color(0xFFD9A8FF).withValues(alpha: 0.04),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 0.38, 0.5, 0.62, 1.0],
-                ),
-              ),
-            ),
-          ),
-        ),
-        // Glass top highlight - a thin specular sheen along the top edge, the
-        // classic "glossy card" cue. This is the "more shine" lift: light, not
-        // colour, so the card stays purple identity.
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 34,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.white.withValues(alpha: 0.11),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        // A single subtle plum accent glow at the top-left only (the purple is
-        // an ACCENT, not the whole panel). The bottom-right glow was dropped so
-        // the card stays predominantly near-black.
-        Positioned(
-          left: -30,
-          top: -30,
-          child: Container(
-            width: 190,
-            height: 150,
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment.topLeft,
-                radius: 1.0,
-                colors: [Color(0x3D7C3AA6), Colors.transparent], // plum ~0.24
-                stops: [0.0, 1.0],
-              ),
-            ),
-          ),
-        ),
+        // v2: the sheen, gloss and plum glow layers are gone (calm cards).
         Positioned.fill(
           child: IgnorePointer(
             child: Align(
@@ -547,32 +484,8 @@ class _PlayerStatusCardState extends State<PlayerStatusCard> with RouteAware {
               borderRadius: BorderRadius.circular(20),
               // Subtler purple border ring - a dimmer, less saturated plum than
               // the old bright magenta so the frame reads as a quiet accent.
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xFF6E3A94),
-                  Color(0xFF512873),
-                  Color(0xFF381C50),
-                ],
-                stops: [0.0, 0.5, 1.0],
-              ),
-              boxShadow: [
-                // Depth.
-                const BoxShadow(
-                  color: Colors.black,
-                  blurRadius: 14,
-                  offset: Offset(0, 6),
-                ),
-                // A purple edge glow for premium depth - lifted a little so the
-                // identity card reads as the anchor of Home, standing out from
-                // the calmer game-mode buttons below. Still well short of neon.
-                BoxShadow(
-                  color: const Color(0xFFB44AD4).withValues(alpha: 0.22),
-                  blurRadius: 18,
-                  spreadRadius: -2,
-                ),
-              ],
+              // v2: a plain grey card edge, no glow (gold stays on the data).
+              color: kCardBorder,
             ),
             child: Padding(
               padding: const EdgeInsets.all(1.5), // thin purple border
@@ -591,11 +504,7 @@ class _PlayerStatusCardState extends State<PlayerStatusCard> with RouteAware {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF17122A),
-                        Color(0xFF0C0A14),
-                        Color(0xFF08070C),
-                      ],
+                      colors: [kCard, kCard, kCard],
                       stops: [0.0, 0.5, 1.0],
                     ),
                   ),
