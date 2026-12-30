@@ -622,6 +622,10 @@ const IMPROV_BORDER_COLORS = [GEL_RED, GEL_BLUE];
 /** A black beat between the two sets, so "set one done, set two now" reads
  * without a caption. */
 const IMPROV_GAP_SECONDS = 0.75;
+/** With the Riff Off overlay (riffStrip.js) the beat becomes a ~1.5s card
+ * saying who is up next, on the app's dark background. */
+const IMPROV_CARD_SECONDS = 1.5;
+const IMPROV_CARD_COLOR = "0x0D0B10";
 /** Border thickness as a fraction of canvas width, so it is proportionate. */
 const IMPROV_BORDER_RATIO = 0.012;
 
@@ -658,7 +662,8 @@ function buildImprovTimelines(files, {audioLeadMsByUid = {}} = {}) {
     const t0 = Math.min(...segs.map((s) => s.startMs));
     for (const s of segs) s.offsetMs = s.startMs - t0;
     segs.sort((a, b) => a.offsetMs - b.offsetMs || a.kind.localeCompare(b.kind));
-    performers.push({uid, segments: segs});
+    // t0 = this set's time zero (Agora UTC ms), for placing the prompt log.
+    performers.push({uid, segments: segs, t0});
   }
   return {performers, dropped};
 }
@@ -728,6 +733,7 @@ function mergeImprovCues(sets, gapSeconds) {
 function buildImprovFfmpegArgs(performers, localDir, outputPath, options = {}) {
   const canvas = options.canvas ?? RENDITIONS.vertical.canvas;
   const gapSec = options.gapSeconds ?? IMPROV_GAP_SECONDS;
+  const gapColor = options.gapColor ?? "black";
   const border = Math.max(2, Math.round(canvas.width * IMPROV_BORDER_RATIO));
   const blurUids = options.blurUids ?? [];
   const inputs = [];
@@ -820,7 +826,7 @@ function buildImprovFfmpegArgs(performers, localDir, outputPath, options = {}) {
     concatParts.push(`[iv${pi}]`, `[ia${pi}]`);
     // A black beat between sets (not after the last).
     if (pi < performers.length - 1 && gapSec > 0) {
-      filters.push(`color=c=black:s=${canvas.width}x${canvas.height}:r=${OUTPUT_FPS}:` +
+      filters.push(`color=c=${gapColor}:s=${canvas.width}x${canvas.height}:r=${OUTPUT_FPS}:` +
         `d=${gapSec},format=yuv420p,setsar=1[ibv${pi}]`);
       filters.push(`anullsrc=channel_layout=stereo:sample_rate=44100,` +
         `atrim=duration=${gapSec},asetpts=PTS-STARTPTS,` +
@@ -854,6 +860,32 @@ function buildImprovFfmpegArgs(performers, localDir, outputPath, options = {}) {
     filters.push(`${vlabel}subtitles='${escaped}'[ivsub]`);
     vlabel = "[ivsub]";
   }
+
+  // The Riff Off overlay's images (riffStrip.js): the crown logo inside the
+  // top box and each player's circle picture, each shown only in its own
+  // time windows.
+  const riffImages = [];
+  if (options.riffLogo) {
+    riffImages.push({path: options.riffLogo.path, x: options.riffLogo.x,
+      y: options.riffLogo.y, width: options.riffLogo.width,
+      windows: options.riffLogo.windows});
+  }
+  for (const a of options.riffAvatars || []) {
+    riffImages.push({path: a.path, x: a.x, y: a.y, windows: [[a.start, a.end]]});
+  }
+  riffImages.forEach((img, i) => {
+    const idx = inputIndex++;
+    inputs.push("-i", img.path);
+    const scale = img.width ? `scale=${img.width}:-1,` : "";
+    filters.push(`[${idx}:v]${scale}format=rgba[rimg${i}]`);
+    const enable = (img.windows || [])
+        .map(([a, b]) => `between(t,${Number(a).toFixed(3)},${Number(b).toFixed(3)})`)
+        .join("+");
+    const out = `[vrimg${i}]`;
+    filters.push(`${vlabel}[rimg${i}]overlay=${img.x}:${img.y}` +
+      `${enable ? `:enable='${enable}'` : ""}${out}`);
+    vlabel = out;
+  });
 
   if (options.logoPath) {
     const logoIndex = inputIndex++;
@@ -1455,6 +1487,68 @@ async function renderMatchHighlight(matchId, {captions = true, blurUids = []} = 
 }
 
 /**
+ * Builds the Riff Off overlay (riffStrip.js) for a sequential render, or null
+ * when it can't be placed (a set length is unknown, so set 2's start can't
+ * be). Reads the usernames and pictures; prompt timing comes from the stored
+ * `turnLog`. Never fatal - the caller renders without it on any error.
+ */
+async function buildRiffOverlay(match, performers, opts) {
+  const sets = performers.map((perf) => {
+    const ms = improvSetVideoDurationMs(perf);
+    return {perf, durationSec: ms != null ? ms / 1000 : null};
+  });
+  if (sets.slice(0, -1).some((x) => x.durationSec == null)) return null;
+  const db = getFirestore();
+  const idFor = (uid) => (uid === "1" ? match.player1Id :
+    uid === "2" ? match.player2Id : null);
+  const snaps = await Promise.all(sets.map((x) => {
+    const id = idFor(x.perf.uid);
+    return id ? db.collection("users").doc(id).get().catch(() => null) : null;
+  }));
+  const {buildRiffStripAss, RIFF} = require("./riffStrip");
+  const blur = opts.blurUids || [];
+  const photos = {};
+  await Promise.all(sets.map(async (x, i) => {
+    if (blur.includes(x.perf.uid)) return;
+    const url = photoUrlOf(snaps[i]);
+    if (!url || !opts.workDir || !opts.ffmpegPath) return;
+    try {
+      photos[i] = {
+        small: await circlePhoto(url, path.join(opts.workDir, `riff_av_${i}`),
+            RIFF.avatarD, opts.ffmpegPath),
+        large: i > 0 ? await circlePhoto(url,
+            path.join(opts.workDir, `riff_card_${i}`), RIFF.cardAvatarD,
+            opts.ffmpegPath) : null,
+      };
+    } catch (e) {
+      console.warn(`riff overlay: no picture for set ${i + 1}: ${e.message}`);
+    }
+  }));
+  const strip = buildRiffStripAss({
+    log: match.turnLog ?? null,
+    prompts: match.improvPrompts,
+    gapSec: IMPROV_CARD_SECONDS,
+    sets: sets.map((x, i) => {
+      const n = snaps[i]?.data?.()?.username;
+      return {
+        t0Ms: x.perf.t0,
+        durationSec: x.durationSec ?? 0,
+        name: typeof n === "string" && n.trim() ? n.trim() : null,
+        hidden: blur.includes(x.perf.uid),
+        hasPhoto: !!photos[i],
+      };
+    }),
+  });
+  strip.images = strip.avatars.map((a) => ({
+    path: a.d === RIFF.cardAvatarD ? photos[a.set]?.large : photos[a.set]?.small,
+    x: a.x, y: a.y, start: a.start, end: a.end,
+  })).filter((a) => a.path);
+  // Captions sit just above the player plate, top-aligned, off the face.
+  strip.captionTop = 1290;
+  return strip;
+}
+
+/**
  * Renders a Riff Off (improv) match into one sequential vertical clip: each
  * performer's full set, full-frame, in their gel colour, back to back.
  *
@@ -1522,6 +1616,24 @@ async function renderImprovHighlight(matchId, matchRef, bucket, {captions = fals
     const ffmpegPath = require("ffmpeg-static");
     const rendition = RENDITIONS.vertical;
 
+    // THE RIFF OFF OVERLAY: prompt box, player plate, card between sets.
+    let riff = null;
+    try {
+      riff = await buildRiffOverlay(matchData, withVideo,
+          {workDir, ffmpegPath, blurUids: isBlur ? blurUids : []});
+      if (!riff) warnings.push("riff overlay skipped: a set length is unknown");
+    } catch (e) {
+      warnings.push(`riff overlay skipped: ${e.message}`);
+      riff = null;
+    }
+    const riffArgs = riff ? {
+      gapSeconds: IMPROV_CARD_SECONDS,
+      gapColor: IMPROV_CARD_COLOR,
+      riffLogo: STRIP_LOGO ? {path: STRIP_LOGO, ...riff.logo} : undefined,
+      riffAvatars: riff.images,
+    } : {};
+    const gapUsed = riff ? IMPROV_CARD_SECONDS : IMPROV_GAP_SECONDS;
+
     // STAGE 2: the captioned POSTING cut. Written to a SEPARATE file beside
     // the uncaptioned one (captions are posting-only, like the roast path), so
     // the judge feed keeps playing the uncaptioned `.path` while the posted
@@ -1547,13 +1659,14 @@ async function renderImprovHighlight(matchId, matchRef, bucket, {captions = fals
           cues: groupWordsIntoCues(words),
         });
       }
-      const merged = mergeImprovCues(sets, IMPROV_GAP_SECONDS);
+      const merged = mergeImprovCues(sets, gapUsed);
       if (merged.length === 0) {
         warnings.push("no speech was transcribed, so the clip has no captions");
       }
       const subtitlePath = path.join(workDir, "improv-captions.ass");
       await fs.writeFile(
-          subtitlePath, buildAssFile(merged, rendition.canvas), "utf8");
+          subtitlePath, buildAssFile(merged, rendition.canvas, undefined,
+              riff ?? null), "utf8");
 
       const capBase = rendition.fileName.replace(/\.mp4$/, "_captioned.mp4");
       const capName = isBlur ? capBase.replace(/\.mp4$/, "_blurred.mp4") : capBase;
@@ -1563,6 +1676,7 @@ async function renderImprovHighlight(matchId, matchRef, bucket, {captions = fals
         logoPath: WATERMARK_LOGO,
         subtitlePath,
         blurUids: isBlur ? blurUids : undefined,
+        ...riffArgs,
       }));
       const capDest = isBlur ?
         `${HIGHLIGHT_PREFIX}/${matchId}/blurred/${capName}` :
@@ -1616,10 +1730,19 @@ async function renderImprovHighlight(matchId, matchRef, bucket, {captions = fals
     const stage1Name = isBlur ?
       rendition.fileName.replace(/\.mp4$/, "_blurred.mp4") : rendition.fileName;
     const outputPath = path.join(workDir, stage1Name);
+    let stage1Subs;
+    if (riff) {
+      const {buildAssFile} = require("./captions");
+      stage1Subs = path.join(workDir, "improv-overlay.ass");
+      await fs.writeFile(stage1Subs, buildAssFile([], rendition.canvas, undefined,
+          riff), "utf8");
+    }
     await runFfmpeg(ffmpegPath, buildImprovFfmpegArgs(withVideo, workDir, outputPath, {
       canvas: rendition.canvas,
       logoPath: WATERMARK_LOGO,
+      subtitlePath: stage1Subs,
       blurUids: isBlur ? blurUids : undefined,
+      ...riffArgs,
     }));
 
     const destination = isBlur ?

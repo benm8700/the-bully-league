@@ -102,14 +102,18 @@ function sanitiseTurnLog(raw, serverNowMs, playerIds) {
   if (!Number.isFinite(sentAt)) return null;
   const skew = serverNowMs - sentAt;
   if (Math.abs(skew) > MAX_SKEW_MS) return null;
-  const kind = raw.kind === "chess" ? "chess" : raw.kind === "rounds" ? "rounds" : null;
+  // 'riff' = a Riff Off (improv): one entry per prompt start ({t, n}) plus an
+  // end entry ({t, n, o:1}). Drawn by riffStrip.js, not this file.
+  const kind = raw.kind === "chess" ? "chess" : raw.kind === "rounds" ? "rounds" :
+    raw.kind === "riff" ? "riff" : null;
   if (!kind) return null;
+  const timed = kind === "rounds" || kind === "riff";
   const ids = (playerIds || []).filter((p) => typeof p === "string" && p);
   if (ids.length !== 2) return null;
   const turnMs = Number(raw.turnMs);
   const turnCount = Number(raw.turnCount);
-  if (kind === "rounds" && !(turnMs > 0 && turnMs <= 600000)) return null;
-  if (kind === "rounds" && !(turnCount > 0 && turnCount <= 20)) return null;
+  if (timed && !(turnMs > 0 && turnMs <= 600000)) return null;
+  if (timed && !(turnCount > 0 && turnCount <= 20)) return null;
   if (!Array.isArray(raw.e) || raw.e.length === 0) return null;
 
   const events = [];
@@ -131,8 +135,8 @@ function sanitiseTurnLog(raw, serverNowMs, playerIds) {
   return {
     v: 1,
     kind,
-    turnMs: kind === "rounds" ? Math.round(turnMs) : null,
-    turnCount: kind === "rounds" ? Math.trunc(turnCount) : null,
+    turnMs: timed ? Math.round(turnMs) : null,
+    turnCount: timed ? Math.trunc(turnCount) : null,
     events,
   };
 }
@@ -634,4 +638,8 @@ module.exports = {
   statesFromLog,
   tickSpans,
   fmtClock,
+  roundRect,
+  circle,
+  shape,
+  C,
 };

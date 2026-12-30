@@ -110,6 +110,11 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
   /// The opponent's username, for "vs Jake" on the plate.
   String? _oppName;
 
+  /// HOST only: when each prompt started and when the last one ended (wall
+  /// clock ms), sent with completeMatch as a 'riff' turn log so the clip can
+  /// show the right prompt at the right moment (functions/riffStrip.js).
+  final List<Map<String, Object?>> _promptLog = [];
+
   /// Last 3 seconds of a prompt: pulse the plate edge, tick once a second.
   late final AnimationController _squeeze = AnimationController(
     vsync: this,
@@ -224,10 +229,16 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
     for (var i = 0; i < _roundCount; i++) {
       if (!mounted || _phase == _Phase.done || _violationEnded) return;
       _applyPhase(promptIndex: i);
+      _promptLog.add({'t': DateTime.now().millisecondsSinceEpoch, 'n': i});
       _broadcast({'type': 'improvState', 'prompt': i, 'phase': 'perform'});
       await Future<void>.delayed(Duration(seconds: _turnLength));
     }
     if (!mounted || _phase == _Phase.done || _violationEnded) return;
+    _promptLog.add({
+      't': DateTime.now().millisecondsSinceEpoch,
+      'n': _roundCount,
+      'o': 1,
+    });
     _broadcast({'type': 'improvState', 'phase': 'done'});
     _goToDone();
   }
@@ -463,10 +474,27 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
     if (_completeRequested) return;
     _completeRequested = true;
     try {
-      await _matchmaking.completeMatch(widget.pairing.matchId);
+      await _matchmaking.completeMatch(
+        widget.pairing.matchId,
+        turnLog: _riffLogReport(),
+      );
     } catch (_) {
       /* backstop + sweep settle it */
     }
+  }
+
+  /// The host's prompt log for the clip overlay, or null (guest, or nothing
+  /// logged).
+  Map<String, Object?>? _riffLogReport() {
+    if (_isHost != true || _promptLog.isEmpty) return null;
+    return {
+      'v': 1,
+      'sentAt': DateTime.now().millisecondsSinceEpoch,
+      'kind': 'riff',
+      'turnMs': _turnLength * 1000,
+      'turnCount': _roundCount,
+      'e': _promptLog,
+    };
   }
 
   void _home() => Navigator.of(context).popUntil((r) => r.isFirst);
