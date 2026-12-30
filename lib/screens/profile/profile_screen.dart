@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 import 'package:provider/provider.dart';
 
@@ -693,8 +694,13 @@ class _CareerStats extends StatelessWidget {
     final wins = _int('wins');
     final losses = _int('losses');
     final judged = _int('votesCast');
+    // Face-Off keeps its own record (improvWins/improvLosses); shown beside
+    // the roast record once the player has played a ranked Face-Off.
+    final foWins = _int('improvWins');
+    final foLosses = _int('improvLosses');
+    final hasFaceOff = foWins + foLosses > 0;
     // Nothing to show for a brand-new account - a row of zeros is noise.
-    if (wins == 0 && losses == 0 && judged == 0) {
+    if (wins == 0 && losses == 0 && judged == 0 && !hasFaceOff) {
       return const SizedBox.shrink();
     }
     final decided = wins + losses;
@@ -713,15 +719,25 @@ class _CareerStats extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _cell(context, '$wins–$losses', 'Record'),
+            _cell(context, '$wins–$losses', hasFaceOff ? 'Roast' : 'Record'),
             _divider(context),
-            _cell(
-              context,
-              winRate,
-              'Win rate',
-              accent: const Color(0xFFF4C838),
-            ),
-            _divider(context),
+            if (hasFaceOff) ...[
+              _cell(
+                context,
+                '$foWins–$foLosses',
+                'Face-Off',
+                accent: kFaceOffCyan,
+              ),
+              _divider(context),
+            ] else ...[
+              _cell(
+                context,
+                winRate,
+                'Win rate',
+                accent: const Color(0xFFF4C838),
+              ),
+              _divider(context),
+            ],
             _cell(context, '$judged', 'Judged'),
           ],
         ),

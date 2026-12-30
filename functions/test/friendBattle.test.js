@@ -14,7 +14,7 @@ const {
   challengeProblem, isPending, isExpired, friendMatchId,
   MAX_OUTSTANDING, CHALLENGE_TTL_MS,
   parsePrivateFlag, isPrivateBattle, visibleIncoming,
-  countOutstanding, challengeAction, cancelProblem,
+  countOutstanding, challengeAction, cancelProblem, parseFormat, formatOf,
 } = require("../friendBattle");
 
 let passed = 0;
@@ -289,6 +289,31 @@ test("cancelling twice is harmless", () => {
 
 test("a missing challenge is refused", () => {
   assert.ok(cancelProblem(null, ME, NOW));
+});
+
+// --- Face-Off challenges (2026-12-29) ---------------------------------------
+
+test("format: missing means roast, improv is accepted, junk is refused", () => {
+  assert.strictEqual(parseFormat(undefined), "roast");
+  assert.strictEqual(parseFormat(null), "roast");
+  assert.strictEqual(parseFormat("roast"), "roast");
+  assert.strictEqual(parseFormat("improv"), "improv");
+  assert.strictEqual(parseFormat("ranked"), null);
+  assert.strictEqual(parseFormat(1), null);
+});
+
+test("an older challenge or match with no format reads as roast", () => {
+  assert.strictEqual(formatOf({}), "roast");
+  assert.strictEqual(formatOf(null), "roast");
+  assert.strictEqual(formatOf({format: "improv"}), "improv");
+  assert.strictEqual(formatOf({format: "weird"}), "roast");
+});
+
+test("crossed challenges only merge when they are the same format", () => {
+  assert.strictEqual(act({theirs: theirsTo({format: "improv"}),
+    format: "improv"}), "merge");
+  assert.strictEqual(act({theirs: theirsTo(), format: "improv"}), "create");
+  assert.strictEqual(act({theirs: theirsTo({format: "improv"})}), "create");
 });
 
 console.log(`friendBattle: ${passed} checks passed`);

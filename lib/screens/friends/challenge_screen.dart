@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 import 'contacts_invite_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -61,6 +62,10 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
   /// "Keep it private": applies to every challenge sent from this screen
   /// (typed, text invite, contacts, recent chips). Off by default.
   bool _private = false;
+
+  /// 'roast' (turn-taking roast battle) or 'improv' (Face-Off). Applies to
+  /// every send from this screen, like "Keep it private".
+  String _format = 'roast';
 
   @override
   void initState() {
@@ -157,6 +162,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
           .call<Map<String, dynamic>>({
             if (looksPhone) 'phone': input else 'username': input,
             if (_private) 'private': true,
+            'format': _format,
             'allowMerge': true,
           });
       if (!mounted) return;
@@ -213,7 +219,11 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
       '${data['fromUsername'] ?? 'They'} already challenged you - '
       "it's on!",
     );
-    await _startAccepted(matchId, isPrivate: data['private'] == true);
+    await _startAccepted(
+      matchId,
+      isPrivate: data['private'] == true,
+      format: data['format'] as String?,
+    );
     return true;
   }
 
@@ -309,6 +319,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
           .call<Map<String, dynamic>>({
             'toUid': uid,
             if (_private) 'private': true,
+            'format': _format,
             'allowMerge': true,
           });
       if (!mounted) return;
@@ -382,6 +393,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
           context,
           r.data['matchId'] as String,
           isPrivate: r.data['private'] == true,
+          format: r.data['format'] as String?,
         );
       } else {
         await _load();
@@ -409,9 +421,18 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
   /// Takes the CHALLENGER into the match their opponent just accepted.
   /// Polling is paused for the duration so it does not fire uselessly under
   /// the match route, and resumed on return in case another is waiting.
-  Future<void> _startAccepted(String matchId, {bool? isPrivate}) async {
+  Future<void> _startAccepted(
+    String matchId, {
+    bool? isPrivate,
+    String? format,
+  }) async {
     _poll?.cancel();
-    await startChallengeMatch(context, matchId, isPrivate: isPrivate);
+    await startChallengeMatch(
+      context,
+      matchId,
+      isPrivate: isPrivate,
+      format: format,
+    );
     if (!mounted) return;
     _poll = Timer.periodic(const Duration(seconds: 4), (_) {
       if (mounted) _load();
@@ -461,7 +482,8 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                             Shadow(color: Color(0xFFFF2E9A), blurRadius: 10),
                           ],
                         ),
-                        title: '${c['toUsername']} accepted your challenge',
+                        title: '${c['toUsername']} accepted your '
+                            '${c['format'] == 'improv' ? 'Face-Off' : 'challenge'}',
                         subtitle: 'They are ready right now',
                         pillLabel: 'Battle now',
                         onTap: () {
@@ -469,6 +491,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                             _startAccepted(
                               c['matchId'] as String,
                               isPrivate: c['private'] == true,
+                              format: c['format'] as String?,
                             );
                           }
                         },
@@ -487,6 +510,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                         fromUsername: '${c['fromUsername']}',
                         expiresAtMs: c['expiresAtMs'],
                         isPrivate: c['private'] == true,
+                        isFaceOff: c['format'] == 'improv',
                         busy: _busy,
                         onAccept: () =>
                             _respond(c['challengeId'] as String, true),
@@ -516,10 +540,50 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   "contacts. If they aren't on The Bully League yet, we'll "
                   'text them a link to join, and your challenge will be '
                   'waiting. Strangers judge it and tell you '
-                  'who won. It never touches your rank.',
+                  'who won. It does not count toward your global rank.',
                   style: text.bodySmall,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
+                // WHAT KIND OF BATTLE (2026-12-29): applies to every send
+                // below, like the privacy switch.
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'roast',
+                      icon: Icon(Icons.mic_rounded, size: 18),
+                      label: Text('Roast battle'),
+                    ),
+                    ButtonSegment(
+                      value: 'improv',
+                      icon: Icon(Icons.flash_on_rounded, size: 18),
+                      label: Text('Face-Off'),
+                    ),
+                  ],
+                  selected: {_format},
+                  showSelectedIcon: false,
+                  // The selected half wears that battle's signpost colour.
+                  style: SegmentedButton.styleFrom(
+                    selectedBackgroundColor: _format == 'improv'
+                        ? kFaceOffCyan
+                        : kBrandPink,
+                    selectedForegroundColor: _format == 'improv'
+                        ? kBgBase
+                        : Colors.white,
+                    side: const BorderSide(color: kControlBorder),
+                  ),
+                  onSelectionChanged: _busy
+                      ? null
+                      : (v) => setState(() => _format = v.first),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _format == 'improv'
+                      ? 'You both riff on the same prompts at the same time, '
+                            "without seeing each other."
+                      : 'Take turns roasting each other, 15 seconds a turn.',
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 4),
                 // One compact row; applies to whatever is sent below.
                 SwitchListTile(
                   value: _private,
@@ -647,7 +711,10 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.hourglass_empty, size: 18),
-                      title: Text('Waiting on ${c['toUsername']}'),
+                      title: Text(
+                        'Waiting on ${c['toUsername']}'
+                        '${c['format'] == 'improv' ? ' · Face-Off' : ''}',
+                      ),
                       subtitle: ExpiryCountdown(expiresAtMs: c['expiresAtMs']),
                       trailing: TextButton(
                         onPressed: _busy ? null : () => _cancel(c),
@@ -691,15 +758,18 @@ Future<void> startChallengeMatch(
   BuildContext context,
   String matchId, {
   bool? isPrivate,
+  String? format,
 }) async {
-  if (isPrivate == null) {
+  if (isPrivate == null || format == null) {
     try {
       final r = await FirebaseFunctions.instance
           .httpsCallable('getChallengeMatch')
           .call<Map<String, dynamic>>({'matchId': matchId});
-      isPrivate = r.data['private'] == true;
+      isPrivate ??= r.data['private'] == true;
+      format ??= r.data['format'] == 'improv' ? 'improv' : 'roast';
     } catch (_) {
-      isPrivate = false; // unknown: show consent, the safe default
+      isPrivate ??= false; // unknown: show consent, the safe default
+      format ??= 'roast';
     }
     if (!context.mounted) return;
   }
@@ -719,7 +789,11 @@ Future<void> startChallengeMatch(
   }
   await Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => PreMatchScreen(mode: 'friend', challengeMatchId: matchId),
+      builder: (_) => PreMatchScreen(
+        mode: 'friend',
+        challengeMatchId: matchId,
+        format: format ?? 'roast',
+      ),
     ),
   );
 }

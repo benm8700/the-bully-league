@@ -1266,6 +1266,8 @@ async function getActiveMatch(auth) {
         channelName: m.channelName,
         opponentId,
         mode: "friend",
+        // "improv" = a friend Face-Off, so Home rejoins the Face-Off screen.
+        format: m.format === "improv" ? "improv" : "roast",
         settings: m.settings ?? null,
         // Lets the client word the banner for a friend battle rather than a
         // random opponent ("your friend battle is waiting").

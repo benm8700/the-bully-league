@@ -47,6 +47,9 @@ const Color _cleverAccent = Color(0xFF2FD4C6);
 /// yet a GOAT shows their position number and no flame: "if they aren't
 /// GOATs they don't get the goat" (the developer's call, 2026-08-31). The
 /// board and the profile title therefore always agree on who a GOAT is.
+/// Which player board a list is showing.
+enum _Board { ranks, faceOff, fame }
+
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({
     super.key,
@@ -54,7 +57,7 @@ class LeaderboardScreen extends StatelessWidget {
     this.initialTab = 0,
   });
 
-  /// Which board to open on (0 RANKS, 1 FAME, 2 APPLAUSE). The weekly qualifier
+  /// Which board to open on (0 RANKS, 1 FACE-OFF, 2 FAME, 3 APPLAUSE). The weekly qualifier
   /// race lives in the tournament hub now, not here.
   final int initialTab;
 
@@ -87,6 +90,16 @@ class LeaderboardScreen extends StatelessWidget {
         .orderBy('followerCount', descending: true)
         .limit(kBoardSize);
 
+    // THE FACE-OFF BOARD (2026-12-29): who is best at Face-Off, ranked by
+    // the separate hidden Face-Off rating (improvRating) - only position and
+    // the Face-Off record are shown, never the number, exactly like Ranks.
+    // orderBy leaves out anyone who has never finished a ranked Face-Off.
+    // Friend Face-Offs never move it.
+    final faceOffQuery = FirebaseFirestore.instance
+        .collection('users')
+        .orderBy('improvRating', descending: true)
+        .limit(kBoardSize);
+
     // THE EMOJI BOARD - a toggle between the two POSITIVE (chase) emojis:
     // 🔥 Fire (killed it overall) and 🧠 Clever (smart / original). Each is a
     // single-field query, so no composite index is needed (mirrors the Fame
@@ -104,7 +117,7 @@ class LeaderboardScreen extends StatelessWidget {
     const topPad = 8.0;
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       initialIndex: initialTab,
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -144,6 +157,7 @@ class LeaderboardScreen extends StatelessWidget {
             labelPadding: const EdgeInsets.symmetric(horizontal: 4),
             tabs: const [
               Tab(text: 'RANKS'),
+              Tab(text: 'FACE-OFF'),
               Tab(text: 'FAME'),
               // Working label (developer's pick, 2026-10-01) - still provisional
               // but preferred over "CROWD". Neutral so it covers both 🔥 and 🧠.
@@ -192,13 +206,19 @@ class LeaderboardScreen extends StatelessWidget {
                         _buildPlayers(
                           context,
                           skillQuery,
-                          fame: false,
+                          board: _Board.ranks,
+                          topPad: topPad,
+                        ),
+                        _buildPlayers(
+                          context,
+                          faceOffQuery,
+                          board: _Board.faceOff,
                           topPad: topPad,
                         ),
                         _buildPlayers(
                           context,
                           fameQuery,
-                          fame: true,
+                          board: _Board.fame,
                           topPad: topPad,
                         ),
                         _EmojiBoard(topPad: topPad),
@@ -217,9 +237,11 @@ class LeaderboardScreen extends StatelessWidget {
   Widget _buildPlayers(
     BuildContext context,
     Query<Map<String, dynamic>> query, {
-    required bool fame,
+    required _Board board,
     required double topPad,
   }) {
+    final fame = board == _Board.fame;
+    final faceOff = board == _Board.faceOff;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: query.snapshots(),
       builder: (context, snapshot) {
@@ -239,11 +261,18 @@ class LeaderboardScreen extends StatelessWidget {
         final docs = snapshot.data!.docs;
         if (docs.isEmpty) {
           return EmptyState(
-            icon: fame ? Icons.favorite_border : Icons.leaderboard_outlined,
+            icon: fame
+                ? Icons.favorite_border
+                : faceOff
+                ? Icons.flash_on_rounded
+                : Icons.leaderboard_outlined,
             title: fame ? 'No fans yet' : 'No one on the board yet',
             message: fame
                 ? 'Get funny in front of a crowd and people will follow '
                       'you. The most-followed comedians show up here.'
+                : faceOff
+                ? 'Play a ranked Face-Off and you could be the first name '
+                      'on the Face-Off board.'
                 : 'Play a battle and you could be the first name '
                       'on the board.',
           );
@@ -254,14 +283,17 @@ class LeaderboardScreen extends StatelessWidget {
         // secondary axis where an off-board position is far less meaningful,
         // and a new account isn't on it (the query excludes zero), so there
         // is nothing honest to append.
-        final appendSelf = !fame && !onBoard && me != null;
+        final appendSelf = board == _Board.ranks && !onBoard && me != null;
 
         // Standard competition ranking ("1, 2, 2, 4"): tied players share a
         // position, matching _YourPosition and the Home card's GLOBAL RANK
         // (both "players strictly ahead of me, +1"). Plain index + 1 made a
         // fresh 1200 account read #7 on Home but #13 here.
-        num? sortKey(Map<String, dynamic> d) =>
-            fame ? (d['followerCount'] as num? ?? 0) : d['rating'] as num?;
+        num? sortKey(Map<String, dynamic> d) => switch (board) {
+          _Board.fame => d['followerCount'] as num? ?? 0,
+          _Board.faceOff => d['improvRating'] as num?,
+          _Board.ranks => d['rating'] as num?,
+        };
         final positions = List<int>.filled(docs.length, 0);
         for (var i = 0; i < docs.length; i++) {
           positions[i] =
@@ -288,10 +320,10 @@ class LeaderboardScreen extends StatelessWidget {
               uid: docs[index].id,
               position: positions[index],
               username: data['username'] as String? ?? 'Roaster',
-              wins: data['wins'] as num? ?? 0,
-              losses: data['losses'] as num? ?? 0,
+              wins: data[faceOff ? 'improvWins' : 'wins'] as num? ?? 0,
+              losses: data[faceOff ? 'improvLosses' : 'losses'] as num? ?? 0,
               isMe: docs[index].id == me,
-              isGoat: !fame && data['rankTitle'] == 'GOAT',
+              isGoat: board == _Board.ranks && data['rankTitle'] == 'GOAT',
               fameCount: fame
                   ? ((data['followerCount'] as num?) ?? 0).toInt()
                   : null,

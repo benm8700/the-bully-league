@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
 import '../../widgets/neon_action_button.dart';
 
 /// The battle rules, big and in your face, BEFORE a player's first battle in
@@ -14,7 +15,8 @@ import '../../widgets/neon_action_button.dart';
 class BattleRulesScreen extends StatefulWidget {
   const BattleRulesScreen({super.key, required this.mode, this.replay = false});
 
-  /// 'ranked' or 'friend'. Anything else falls back to the ranked cards.
+  /// 'ranked', 'friend' or 'improv' (any Face-Off, ranked or with a
+  /// friend). Anything else falls back to the ranked cards.
   final String mode;
 
   /// Opened from a Rules button: the last button says "Got it" and nothing
@@ -22,7 +24,7 @@ class BattleRulesScreen extends StatefulWidget {
   final bool replay;
 
   /// Modes that have a first-battle walkthrough.
-  static const modes = {'ranked', 'friend'};
+  static const modes = {'ranked', 'friend', 'improv'};
 
   /// Shows the rules before the first battle in [mode], once per account.
   /// Completes when the player is done (or immediately if already seen).
@@ -80,7 +82,31 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
 
   // The format is fixed in the app (3 rounds of 15-second turns - see
   // match_screen.dart); keep these words in step with it.
-  List<_Card> get _cards => [
+  // Face-Off: 3 prompts (config/improvPrompts.perMatch) x 15s
+  // (config/matchSettings perMode.improv). Keep in step if those change.
+  static const _faceOffCards = [
+    _Card(
+      Icons.flash_on_rounded,
+      'Same prompt, same time',
+      '3 prompts. You and your opponent riff on each one at the same time. '
+          'Just start talking.',
+    ),
+    _Card(
+      Icons.visibility_off_outlined,
+      "You can't see or hear them",
+      '15 seconds a prompt. You only see yourself, and they only see '
+          'themselves, so nobody can copy anybody.',
+    ),
+    _Card(
+      Icons.how_to_vote_outlined,
+      'The crowd picks the winner',
+      'Strangers watch both sets back to back and vote on who was funnier. '
+          'Ranked Face-Offs count toward your Face-Off rank. Face-Offs with '
+          'a friend do not count toward any rank.',
+    ),
+  ];
+
+  List<_Card> get _cards => widget.mode == 'improv' ? _faceOffCards : [
     const _Card(
       Icons.swap_horiz_rounded,
       'Take turns roasting',
@@ -129,7 +155,11 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
   Widget build(BuildContext context) {
     final cards = _cards;
     final last = _page == cards.length - 1;
-    final title = widget.mode == 'friend' ? 'Roast a Friend' : 'Ranked';
+    final title = switch (widget.mode) {
+      'friend' => 'Roast a Friend',
+      'improv' => 'Face-Off',
+      _ => 'Ranked',
+    };
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -154,6 +184,13 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
                   card: cards[i],
                   step: i + 1,
                   of: cards.length,
+                  // Each mode's signpost colour (Ranked purple, Face-Off
+                  // cyan); the friend cards keep the brand pink.
+                  accent: switch (widget.mode) {
+                    'improv' => kFaceOffCyan,
+                    'friend' => kBrandPink,
+                    _ => kRankedPurple,
+                  },
                 ),
               ),
             ),
@@ -191,14 +228,19 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
 }
 
 class _CardView extends StatelessWidget {
-  const _CardView({required this.card, required this.step, required this.of});
+  const _CardView({
+    required this.card,
+    required this.step,
+    required this.of,
+    required this.accent,
+  });
   final _Card card;
   final int step;
   final int of;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -218,10 +260,10 @@ class _CardView extends StatelessWidget {
             height: 112,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: scheme.primary.withValues(alpha: 0.14),
-              border: Border.all(color: scheme.primary.withValues(alpha: 0.6)),
+              color: accent.withValues(alpha: 0.14),
+              border: Border.all(color: accent.withValues(alpha: 0.6)),
             ),
-            child: Icon(card.icon, size: 56, color: scheme.primary),
+            child: Icon(card.icon, size: 56, color: accent),
           ),
           const SizedBox(height: 28),
           Text(

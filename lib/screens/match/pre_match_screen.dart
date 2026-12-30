@@ -20,6 +20,7 @@ import '../../core/services/video_call_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/framing_silhouette.dart';
 import '../tournament/main_stage_battle_screen.dart';
+import 'improv_match_screen.dart';
 import 'bio_reveal_screen.dart';
 import 'matchmaking_screen.dart';
 import '../../core/friendly_error.dart';
@@ -63,7 +64,17 @@ class PreMatchScreen extends StatefulWidget {
     required this.mode,
     this.challengeMatchId,
     this.mainStageStart,
+    this.format = 'roast',
   });
+
+  /// 'improv' when this check precedes a friend Face-Off: the Face-Off
+  /// rules are shown first and the battle opens on the Face-Off screen.
+  final String format;
+
+  /// Which rules click-through belongs to this battle. Any Face-Off (ranked
+  /// mode 'improv' or a friend Face-Off) shares the Face-Off rules.
+  String get rulesMode =>
+      (mode == 'improv' || format == 'improv') ? 'improv' : mode;
 
   /// Set when this check precedes a MAIN STAGE (weekly finals) battle. The
   /// bracket slot is already decided; on ready we CREATE the battle (startBattle
@@ -175,7 +186,7 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
     // First battle in this mode: the rules click-through comes first, with
     // no timer running (tester feedback 2026-12-29). The camera starts after.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await BattleRulesScreen.showIfFirst(context, widget.mode);
+      await BattleRulesScreen.showIfFirst(context, widget.rulesMode);
       if (mounted) _setup();
     });
   }
@@ -479,14 +490,18 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
           );
           return;
         }
+        final pairing = MatchPairing.fromMap(
+          result.data.cast<String, dynamic>(),
+          fallbackMode: 'friend',
+        );
+        // A friend Face-Off has no bio reveal (you riff a prompt, not the
+        // opponent), so it goes straight to the Face-Off screen, exactly like
+        // a ranked Face-Off pairing.
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-            builder: (_) => BioRevealScreen(
-              pairing: MatchPairing.fromMap(
-                result.data.cast<String, dynamic>(),
-                fallbackMode: 'friend',
-              ),
-            ),
+            builder: (_) => pairing.isFaceOff
+                ? ImprovMatchScreen(pairing: pairing)
+                : BioRevealScreen(pairing: pairing),
           ),
         );
       } catch (e) {
@@ -512,9 +527,10 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
       appBar: AppBar(
         title: const Text('Pre-Match Check'),
         actions: [
-          if (BattleRulesScreen.modes.contains(widget.mode))
+          if (BattleRulesScreen.modes.contains(widget.rulesMode))
             TextButton.icon(
-              onPressed: () => BattleRulesScreen.open(context, widget.mode),
+              onPressed: () =>
+                  BattleRulesScreen.open(context, widget.rulesMode),
               icon: const Icon(Icons.menu_book_outlined, size: 18),
               label: const Text('Rules'),
             ),

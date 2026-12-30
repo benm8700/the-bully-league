@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 import '../../core/placement.dart';
 
@@ -224,6 +225,7 @@ class PerformerProfileScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    _RecordsLine(user: user),
                     const SizedBox(height: 18),
                     if (!isMe) FollowButton(uid: uid) else const _ThisIsYou(),
                     const SizedBox(height: 26),
@@ -728,6 +730,53 @@ class _HeroAvatar extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Roast 5–6 · Face-Off 2–1" under the stats card (2026-12-29): the two
+/// skills keep separate records, so a great Face-Off player who is new to
+/// roasting (or the reverse) reads right. Each half only once it exists;
+/// nothing at all for a player with no ranked battles yet.
+class _RecordsLine extends StatelessWidget {
+  const _RecordsLine({required this.user});
+
+  final Map<String, dynamic>? user;
+
+  @override
+  Widget build(BuildContext context) {
+    int n(String k) => (user?[k] as num?)?.toInt() ?? 0;
+    final rw = n('wins'), rl = n('losses');
+    final fw = n('improvWins'), fl = n('improvLosses');
+    final spans = <InlineSpan>[];
+    void add(String label, int w, int l, Color color) {
+      if (w + l == 0) return;
+      if (spans.isNotEmpty) {
+        spans.add(const TextSpan(text: '   ·   '));
+      }
+      spans.add(
+        TextSpan(
+          text: '$label ',
+          style: TextStyle(color: color, fontWeight: FontWeight.w800),
+        ),
+      );
+      spans.add(TextSpan(text: '$w–$l'));
+    }
+
+    add('Roast', rw, rl, kRankedPurple);
+    add('Face-Off', fw, fl, kFaceOffCyan);
+    if (spans.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text.rich(
+        TextSpan(children: spans),
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: kSoftText,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

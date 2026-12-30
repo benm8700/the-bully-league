@@ -17,6 +17,7 @@ class FeedMatch {
     required this.verdict,
     required this.roundCount,
     this.mode = 'ranked',
+    this.format,
   });
 
   final String matchId;
@@ -56,6 +57,17 @@ class FeedMatch {
   /// other), not a stacked composite, so it gets a different winner-pick flow.
   final String mode;
 
+  /// 'improv' for a friend Face-Off (mode 'friend'); null otherwise.
+  final String? format;
+
+  /// Whether the clip is a Face-Off (ranked or with a friend): sequential
+  /// sets, not a stacked roast.
+  bool get isFaceOff => mode == 'improv' || format == 'improv';
+
+  /// The kind used for the badge: 'friendImprov' for a friend Face-Off,
+  /// otherwise the mode.
+  String get kind => (mode == 'friend' && format == 'improv') ? 'friendImprov' : mode;
+
   /// A copy marked as judged by this viewer: no longer votable, and flagged
   /// alreadyVoted so a rebuilt feed page shows the tally instead of the green
   /// pick controls. Used right after a successful vote so scrolling away and
@@ -75,6 +87,7 @@ class FeedMatch {
     verdict: verdict,
     roundCount: roundCount,
     mode: mode,
+    format: format,
   );
 
   static FeedMatch fromMap(Map<String, dynamic> m) => FeedMatch(
@@ -92,6 +105,7 @@ class FeedMatch {
     verdict: FeedVerdict.fromMap(m['verdict']),
     roundCount: (m['roundCount'] as num?)?.toInt() ?? 3,
     mode: m['mode'] as String? ?? 'ranked',
+    format: m['format'] as String?,
   );
 }
 

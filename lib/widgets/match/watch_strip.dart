@@ -390,6 +390,7 @@ String battleKindLabel(String? mode, {String? mainStageRound}) {
   return switch (mode) {
     'friend' => 'ROAST A FRIEND',
     'improv' => 'FACE-OFF',
+    'friendImprov' => 'FACE-OFF · FRIEND',
     'tournament' => 'MAIN STAGE',
     _ => 'RANKED',
   };
@@ -402,7 +403,7 @@ Color battleKindColor(String? mode, {bool mainStage = false}) {
   if (mainStage || mode == 'tournament') return const Color(0xFFF4C838);
   return switch (mode) {
     'friend' => const Color(0xFFFF2E9A),
-    'improv' => const Color(0xFF0E7C86),
+    'improv' || 'friendImprov' => kFaceOffCyan,
     _ => const Color(0xFFB64DFF),
   };
 }

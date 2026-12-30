@@ -131,7 +131,7 @@ class _FeedPageState extends State<FeedPage> {
   /// blue gel border), so the tap-top/tap-bottom winner pick and the
   /// pinned-to-half emoji bars don't apply - it gets explicit winner buttons
   /// and a combined emoji panel instead.
-  bool get _isImprov => widget.match.mode == 'improv';
+  bool get _isImprov => widget.match.isFaceOff;
 
   /// Can this viewer act on this battle - cast a real vote, or make a private
   /// "call" on a settled battle with a decisive result? If not (already voted,
@@ -1268,7 +1268,7 @@ class _FeedPageState extends State<FeedPage> {
   /// (purple), ROAST A FRIEND (pink-red), FACE-OFF (teal - a blind simultaneous
   /// prompt battle shown one set at a time, not a broken one-person roast).
   Widget _kindBadge(BuildContext context) {
-    final mode = widget.match.mode;
+    final mode = widget.match.kind;
     final color = battleKindColor(mode);
     // Beside the Judge screen's back button (drawn by WatchFeedScreen at the
     // top-left), not under it - it used to cover the label (2026-11-15).

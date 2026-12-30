@@ -516,7 +516,12 @@ class _BattleCard extends StatelessWidget {
     final status = match['status'] as String? ?? 'pending';
     final finalized = match['voteFinalized'] == true;
     final winnerId = match['winnerId'] as String?;
-    final mode = match['mode'] as String? ?? 'exhibition';
+    final rawMode = match['mode'] as String? ?? 'exhibition';
+    // A friend Face-Off is mode 'friend' with format 'improv'.
+    final mode = rawMode;
+    final pillKind = (rawMode == 'friend' && match['format'] == 'improv')
+        ? 'friendImprov'
+        : rawMode;
     final isTournament = mode == 'tournament';
     // Friend battles are PRIVATE: never recorded, judged or clipped. Treating
     // them like ranked showed "JUDGING" forever plus a "Get clip" for a video
@@ -601,7 +606,7 @@ class _BattleCard extends StatelessWidget {
                     // Top row: type pill (left), date (right).
                     Row(
                       children: [
-                        _typePill(context, mode, gold, pink),
+                        _typePill(context, pillKind, gold, pink),
                         if (isDisqualified) ...[
                           const SizedBox(width: 6),
                           _dqPill(context),
@@ -746,7 +751,8 @@ class _BattleCard extends StatelessWidget {
     // its Home card. (Code id stays "improv".)
     final (String label, Color color) = switch (mode) {
       'tournament' => ('TOURNAMENT', gold),
-      'improv' => ('FACE-OFF', const Color(0xFF2BC4B0)),
+      'improv' => ('FACE-OFF', kFaceOffCyan),
+      'friendImprov' => ('FRIEND FACE-OFF', kFaceOffCyan),
       'friend' => ('FRIEND', const Color(0xFF8E9BFF)),
       _ => ('ROAST', pink),
     };

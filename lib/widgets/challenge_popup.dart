@@ -82,6 +82,7 @@ class ChallengePopup {
       context,
       matchId,
       isPrivate: challenge['private'] == true,
+      format: challenge['format'] as String?,
     );
     return true;
   }
@@ -163,6 +164,7 @@ class _ChallengeDialogState extends State<_ChallengeDialog> {
                   fromUsername: '${widget.challenge['fromUsername']}',
                   expiresAtMs: widget.challenge['expiresAtMs'],
                   isPrivate: widget.challenge['private'] == true,
+                  isFaceOff: widget.challenge['format'] == 'improv',
                   busy: _busy,
                   acceptLabel: 'Accept challenge',
                   declineLabel: 'Not now',

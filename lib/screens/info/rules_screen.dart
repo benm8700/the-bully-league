@@ -134,21 +134,30 @@ class RulesScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           // The same click-through shown before a first battle in each mode.
+          const SizedBox(height: 6),
+          Text(
+            'Rules for each battle',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => BattleRulesScreen.open(context, 'ranked'),
-                  child: const Text('Ranked rules'),
+              for (final (mode, label) in const [
+                ('ranked', 'Ranked'),
+                ('friend', 'Friend'),
+                ('improv', 'Face-Off'),
+              ]) ...[
+                if (mode != 'ranked') const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    onPressed: () => BattleRulesScreen.open(context, mode),
+                    child: Text(label),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => BattleRulesScreen.open(context, 'friend'),
-                  child: const Text('Friend rules'),
-                ),
-              ),
+              ],
             ],
           ),
 

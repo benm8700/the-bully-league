@@ -63,7 +63,7 @@ async function prepareReviewVideo(matchId, {rebuild = false} = {}) {
   const match = snap.data();
   if (match.private === true) throw new Error("Private battle - it was never recorded.");
   if (match.recording?.purged) throw new Error("This battle's footage was already deleted.");
-  if (match.mode === "improv") throw new Error("Face-Off review videos aren't supported yet.");
+  if (match.mode === "improv" || match.format === "improv") throw new Error("Face-Off review videos aren't supported yet.");
 
   const reportedUid = match.contentViolation?.reportedUserId ?? null;
   const reportedPlayer = reportedUid === match.player1Id ? "top" :
@@ -134,7 +134,8 @@ async function prepareForReport(report) {
   const db = getFirestore();
   for (let i = 0; i < 12; i++) {
     const m = (await db.collection("matches").doc(matchId).get()).data();
-    if (!m || m.private === true || m.mode === "improv") return;
+    if (!m || m.private === true || m.mode === "improv" ||
+        m.format === "improv") return;
     const st = m.recording?.status;
     if (st === "recorded" || st === "stop_failed") break;
     if (!st || st === "start_failed" || st === "unconfigured") return;

@@ -8,6 +8,9 @@ const Color kBrandPink = Color(0xFFFF2E9A);
 const Color kRewardGold = Color(0xFFF4C838);
 const Color kRankedPurple = Color(0xFFB64DFF);
 const Color kJudgeGreen = Color(0xFF2EE59D);
+// Face-Off's signpost colour (2026-12-29): cyan, clear of Judge green and
+// Ranked purple. Like the others: edges, icons, chips - never a button.
+const Color kFaceOffCyan = Color(0xFF22D3EE);
 const Color kBgBase = Color(0xFF0E0B14);
 const Color kCard = Color(0xFF17141C);
 const Color kCardBorder = Color(0xFF2E2836);

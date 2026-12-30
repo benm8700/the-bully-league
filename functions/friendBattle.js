@@ -105,6 +105,22 @@ function parsePrivateFlag(raw) {
   return typeof raw === "boolean" ? raw : null;
 }
 
+/**
+ * What a friend challenge is FOR (2026-12-29): "roast" (the turn-taking roast
+ * battle, the default and what every older challenge is) or "improv" (a
+ * Face-Off: both riff on the same prompts at once). PURE. Anything missing
+ * or unknown reads as "roast", so every existing client and challenge keeps
+ * working; returns null only for a value that is present but invalid.
+ */
+const FRIEND_FORMATS = ["roast", "improv"];
+function parseFormat(raw) {
+  if (raw === undefined || raw === null) return "roast";
+  return FRIEND_FORMATS.includes(raw) ? raw : null;
+}
+function formatOf(doc) {
+  return doc?.format === "improv" ? "improv" : "roast";
+}
+
 /** Whether a match (or challenge) is a private friend battle. PURE. */
 function isPrivateBattle(doc) {
   return doc?.private === true;
@@ -154,9 +170,14 @@ function countOutstanding(challenges, nowMs, exceptToUid = null) {
  *
  * @return {"merge"|"resend"|"create"}
  */
-function challengeAction({mine, theirs, isPrivate, allowMerge, nowMs}) {
+function challengeAction({mine, theirs, isPrivate, allowMerge, nowMs,
+  format = "roast"}) {
+  // Also never merged across formats: accepting their roast battle when I
+  // asked for a Face-Off (or the reverse) would start a battle neither of
+  // us asked for.
   if (allowMerge && theirs && isPending(theirs, nowMs) &&
-      isPrivateBattle(theirs) === isPrivate) {
+      isPrivateBattle(theirs) === isPrivate &&
+      formatOf(theirs) === format) {
     return "merge";
   }
   if (mine && isPending(mine, nowMs)) return "resend";
@@ -196,7 +217,8 @@ function friendMatchId(challengeId) {
  * this record and mints the real challenge. De-duped per (from, number) so a
  * double-tap doesn't pile up invites.
  */
-async function inviteByPhone(db, fromUid, phone, nowMs, isPrivate = false) {
+async function inviteByPhone(db, fromUid, phone, nowMs, isPrivate = false,
+    format = "roast") {
   const fromSnap = await db.collection("users").doc(fromUid).get();
   const fromUsername = fromSnap.data()?.username ?? "A player";
   const existing = await db.collection("phoneChallenges")
@@ -207,11 +229,13 @@ async function inviteByPhone(db, fromUid, phone, nowMs, isPrivate = false) {
   if (existing.empty) {
     await db.collection("phoneChallenges").add({
       fromUid, fromUsername, phone, status: "pending", createdAtMs: nowMs,
-      private: isPrivate,
+      private: isPrivate, format,
     });
-  } else if (existing.docs[0].data().private !== isPrivate) {
+  } else if (existing.docs[0].data().private !== isPrivate ||
+      formatOf(existing.docs[0].data()) !== format) {
     // Re-sent with the switch flipped: the latest choice wins.
-    await existing.docs[0].ref.update({private: isPrivate}).catch(() => {});
+    await existing.docs[0].ref.update({private: isPrivate, format})
+        .catch(() => {});
   }
   return {needsInvite: true, phone, fromUsername};
 }
@@ -275,6 +299,10 @@ async function challengeFriend(auth, data) {
   if (isPrivate === null) {
     throw new HttpsError("invalid-argument", "private must be true or false.");
   }
+  const format = parseFormat(data?.format);
+  if (format === null) {
+    throw new HttpsError("invalid-argument", "format must be roast or improv.");
+  }
 
   // Resolve the target three ways:
   //  - toUid: a direct uid (used by Rematch, where we already know the person)
@@ -299,13 +327,13 @@ async function challengeFriend(auth, data) {
     }
     const {uidForPhone} = require("./contactMatch");
     const foundUid = await uidForPhone(db, phone);
-    if (!foundUid) return inviteByPhone(db, fromUid, phone, nowMs, isPrivate);
+    if (!foundUid) return inviteByPhone(db, fromUid, phone, nowMs, isPrivate, format);
     const snap = await db.collection("users").doc(foundUid).get();
     // Opted out of being found by number (Settings > Privacy): answer
     // exactly as for a number with no account, so a typed number can't
     // reveal membership either.
     if (!snap.exists || snap.data()?.contactDiscoverable === false) {
-      return inviteByPhone(db, fromUid, phone, nowMs, isPrivate);
+      return inviteByPhone(db, fromUid, phone, nowMs, isPrivate, format);
     }
     target = snap;
   }
@@ -352,6 +380,7 @@ async function challengeFriend(auth, data) {
     isPrivate,
     allowMerge: data?.allowMerge === true,
     nowMs,
+    format,
   });
 
   const problem = challengeProblem({
@@ -386,11 +415,12 @@ async function challengeFriend(auth, data) {
   if (action === "resend") {
     // Re-sent with "Keep it private" flipped: the latest choice wins (it is
     // still unanswered, so nobody has agreed to the other terms yet).
-    if ((existing.data().private === true) !== isPrivate) {
-      await existing.ref.update({private: isPrivate}).catch(() => {});
+    if ((existing.data().private === true) !== isPrivate ||
+        formatOf(existing.data()) !== format) {
+      await existing.ref.update({private: isPrivate, format}).catch(() => {});
     }
     return {challengeId: existing.id, alreadySent: true,
-      expiresAtMs: existing.data().expiresAtMs, private: isPrivate};
+      expiresAtMs: existing.data().expiresAtMs, private: isPrivate, format};
   }
 
   const ref = db.collection("challenges").doc();
@@ -402,6 +432,7 @@ async function challengeFriend(auth, data) {
     createdAt: FieldValue.serverTimestamp(),
     expiresAtMs: nowMs + CHALLENGE_TTL_MS,
     private: isPrivate,
+    format,
   });
 
   // Best-effort, exactly like the match-found push: a challenge that
@@ -411,10 +442,13 @@ async function challengeFriend(auth, data) {
     const {sendToUsers} = require("./notifications");
     await sendToUsers([target.id], {
       category: "match_found",
-      title: `${fromSnap.data()?.username ?? "Someone"} challenged you`,
+      title: `${fromSnap.data()?.username ?? "Someone"} challenged you` +
+        (format === "improv" ? " to a Face-Off" : ""),
       body: isPrivate ?
         "A private battle - no recording, no judges. Open the app." :
-        "They want to battle you specifically. Open the app.",
+        format === "improv" ?
+          "Same prompts, at the same time. Open the app." :
+          "They want to battle you specifically. Open the app.",
       data: {kind: "challenge", challengeId: ref.id},
     });
   } catch (e) {
@@ -422,7 +456,7 @@ async function challengeFriend(auth, data) {
   }
 
   return {challengeId: ref.id, alreadySent: false,
-    expiresAtMs: nowMs + CHALLENGE_TTL_MS, private: isPrivate};
+    expiresAtMs: nowMs + CHALLENGE_TTL_MS, private: isPrivate, format};
 }
 
 /**
@@ -544,7 +578,17 @@ async function acceptPendingChallenge(db, challengeId, uid) {
   if (!snap.exists) throw new HttpsError("not-found", "Challenge not found.");
   const challenge = snap.data();
   const {getMatchSettings} = require("./matchSettings");
-  const settings = await getMatchSettings("friend");
+  // A Face-Off challenge runs on Face-Off timings and gets its prompts
+  // picked here, server-side, so both phones show the same set - exactly
+  // like a ranked Face-Off. Still mode "friend": no rating, no points, no
+  // record, same privacy and drop rules as any friend battle.
+  let format = formatOf(challenge);
+  const settings = await getMatchSettings(format === "improv" ? "improv" : "friend");
+  let improvPrompts = null;
+  if (format === "improv") {
+    const {pickImprovPrompts} = require("./improv");
+    improvPrompts = await pickImprovPrompts(db);
+  }
   const matchId = friendMatchId(challengeId);
   // Fixed by the CHALLENGER when they sent it; the acceptor sees the tag on
   // the card before tapping Accept, so accepting is agreeing to it. Re-read
@@ -557,6 +601,7 @@ async function acceptPendingChallenge(db, challengeId, uid) {
     const existing = await tx.get(matchRef);
     if (existing.exists) {
       isPrivate = isPrivateBattle(existing.data());
+      format = formatOf(existing.data());
       // Legacy half-state (match made, challenge never marked): close it.
       if (fresh.exists && fresh.data().status === "pending") {
         tx.update(ref, {status: "accepted", respondedAt: nowMs, matchId});
@@ -571,6 +616,12 @@ async function acceptPendingChallenge(db, challengeId, uid) {
               "That challenge is already answered.");
     }
     isPrivate = isPrivateBattle(c);
+    if (formatOf(c) !== format) {
+      // Re-sent with the other format between our read and this one: the
+      // prompts were picked for the old answer, so refuse rather than start
+      // a battle with the wrong rules. The client just tries again.
+      throw new HttpsError("aborted", "That challenge just changed. Try again.");
+    }
     tx.update(ref, {status: "accepted", respondedAt: nowMs, matchId});
     tx.set(matchRef, {
       // The challenger is player1, so both clients agree on the fixed
@@ -578,6 +629,8 @@ async function acceptPendingChallenge(db, challengeId, uid) {
       player1Id: challenge.fromUid,
       player2Id: uid,
       mode: "friend",
+      format,
+      ...(improvPrompts ? {improvPrompts} : {}),
       settings,
       // Never counts toward the daily window bonus: that bonus is for
       // turning up to Sixes and Sevens and battling whoever is there, and
@@ -626,7 +679,7 @@ async function acceptPendingChallenge(db, challengeId, uid) {
     console.error("challenge-accepted push failed:", e.message);
   }
 
-  return {accepted: true, matchId, private: isPrivate};
+  return {accepted: true, matchId, private: isPrivate, format};
 }
 
 /**
@@ -762,6 +815,7 @@ async function getMyChallenges(auth) {
       fromUsername: c.fromUsername ?? "A player",
       expiresAtMs: c.expiresAtMs,
       private: c.private === true,
+      format: formatOf(c),
     })),
     outgoing: outgoingLive.map((c) => ({
       challengeId: c.id,
@@ -769,6 +823,7 @@ async function getMyChallenges(auth) {
       toUsername: names.get(c.toUid) ?? "Unknown",
       expiresAtMs: c.expiresAtMs,
       private: c.private === true,
+      format: formatOf(c),
     })),
     // The challenger's way into an accepted battle - only while it is live.
     accepted: acceptedLive.map((c) => ({
@@ -779,6 +834,7 @@ async function getMyChallenges(auth) {
       toUsername: names.get(c.toUid) ?? "Unknown",
       matchId: c.matchId ?? friendMatchId(c.id),
       private: c.private === true,
+      format: formatOf(c),
     })),
     invites,
   };
@@ -811,6 +867,7 @@ async function getChallengeMatch(auth, data) {
     agoraUid: match.player1Id === uid ? 1 : 2,
     status: match.status,
     private: isPrivateBattle(match),
+    format: formatOf(match),
   };
 }
 
@@ -827,6 +884,8 @@ module.exports = {
   cancelProblem,
   parsePrivateFlag,
   isPrivateBattle,
+  parseFormat,
+  formatOf,
   visibleIncoming,
   isPending,
   isExpired,

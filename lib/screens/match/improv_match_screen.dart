@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/agora_token_service.dart';
@@ -13,6 +14,8 @@ import '../../core/services/visual_moderation_service.dart';
 import '../../core/services/yuv_to_jpeg.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/neon_dialog.dart';
+import '../../widgets/match/battle_scorebug.dart';
+import '../../widgets/match/turn_plate.dart';
 import '../../core/friendly_error.dart';
 
 /// IMPROV STATION match flow (2026-10-16: SIMULTANEOUS).
@@ -56,7 +59,8 @@ const int _kCountdownSeconds = 15;
 /// spin-up, so the first words of prompt 1 are never clipped.
 const int _kRecordLeadSeconds = 3;
 
-class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
+class _ImprovMatchScreenState extends State<ImprovMatchScreen>
+    with SingleTickerProviderStateMixin {
   final AgoraVideoCallService _video = AgoraVideoCallService();
   final MatchmakingService _matchmaking = MatchmakingService();
   late final VisualModerationService _moderation;
@@ -89,6 +93,30 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
   int _secondsRemaining = 0;
   Timer? _displayTicker;
 
+  // SAME LOOK AS A ROAST BATTLE (2026-12-29, developer's call): the shared
+  // TurnPlate, prompt flash (MicFlash), WarmupRing and TIME! stamp.
+  /// When the current countdown / prompt ends (wall clock), so the plate's
+  /// bar drains smoothly instead of in one-second steps.
+  int _phaseEndMs = 0;
+  int _clockMs = 0;
+
+  /// The prompt number being flashed ("PROMPT 2"), for ~1.2s.
+  int? _flashPrompt;
+  Timer? _flashTimer;
+
+  /// True while the TIME! stamp shows, before the done screen.
+  bool _stamping = false;
+
+  /// The opponent's username, for "vs Jake" on the plate.
+  String? _oppName;
+
+  /// Last 3 seconds of a prompt: pulse the plate edge, tick once a second.
+  late final AnimationController _squeeze = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 450),
+  );
+  int? _lastTickSec;
+
   @override
   void initState() {
     super.initState();
@@ -113,6 +141,15 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
         }
       } catch (_) {
         /* fallback below */
+      }
+      try {
+        final opp = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(widget.pairing.opponentId)
+            .get();
+        _oppName = opp.data()?['username'] as String?;
+      } catch (_) {
+        /* "vs them" */
       }
       if (_prompts.isEmpty) {
         _prompts = List.generate(
@@ -225,11 +262,23 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
   /// muted-remote (blind); your own mic is open for the whole round.
   void _applyPhase({required int promptIndex}) {
     if (!mounted) return;
+    final isNew = _phase != _Phase.performing || _promptIndex != promptIndex;
     setState(() {
       _phase = _Phase.performing;
       _promptIndex = promptIndex;
       _secondsRemaining = _turnLength;
+      _phaseEndMs = DateTime.now().millisecondsSinceEpoch + _turnLength * 1000;
+      _clockMs = _turnLength * 1000;
+      if (isNew) _flashPrompt = promptIndex + 1;
     });
+    if (isNew) {
+      // A buzz only - an audible sound would be picked up by the open mic.
+      HapticFeedback.heavyImpact();
+      _flashTimer?.cancel();
+      _flashTimer = Timer(const Duration(milliseconds: 1200), () {
+        if (mounted) setState(() => _flashPrompt = null);
+      });
+    }
     _video.muteLocalAudio(false); // performing
     _video.muteRemoteAudio(true); // always blind in improv
     _startDisplayTicker();
@@ -241,6 +290,8 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
     setState(() {
       _phase = _Phase.countdown;
       _secondsRemaining = seconds;
+      _phaseEndMs = DateTime.now().millisecondsSinceEpoch + seconds * 1000;
+      _clockMs = seconds * 1000;
     });
     _video.muteLocalAudio(true);
     _video.muteRemoteAudio(true);
@@ -250,16 +301,40 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
   void _startDisplayTicker() {
     _displayTicker?.cancel();
     final phase = _phase;
-    _displayTicker = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted || _secondsRemaining <= 1 || _phase != phase) {
+    _displayTicker = Timer.periodic(const Duration(milliseconds: 100), (t) {
+      if (!mounted || _phase != phase) {
         t.cancel();
-        if (mounted && _secondsRemaining > 0) {
-          setState(() => _secondsRemaining = 0);
-        }
         return;
       }
-      setState(() => _secondsRemaining -= 1);
+      final ms = (_phaseEndMs - DateTime.now().millisecondsSinceEpoch).clamp(
+        0,
+        1 << 30,
+      );
+      setState(() {
+        _clockMs = ms;
+        _secondsRemaining = (ms / 1000).ceil();
+      });
+      if (phase == _Phase.performing) _driveSqueeze(ms);
+      if (ms <= 0) {
+        t.cancel();
+        _driveSqueeze(0);
+      }
     });
+  }
+
+  /// The roast battle's last-3-seconds feel: pulsing plate edge and a tick
+  /// (haptic) each second, so the end is felt without looking up.
+  void _driveSqueeze(int ms) {
+    final on = ms > 0 && ms <= 3000 && _phase == _Phase.performing;
+    if (on && !_squeeze.isAnimating) {
+      _squeeze.repeat(reverse: true);
+    } else if (!on && _squeeze.isAnimating) {
+      _squeeze.stop();
+      _squeeze.value = 0;
+    }
+    final sec = on ? (ms / 1000).ceil() : null;
+    if (sec != null && sec != _lastTickSec) HapticFeedback.selectionClick();
+    _lastTickSec = sec;
   }
 
   /// Moderate the opponent's frames the whole time they're on camera. Their
@@ -348,13 +423,33 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
   }
 
   void _goToDone({bool noContest = false}) {
-    if (_phase == _Phase.done || _violationEnded) return;
+    if (_phase == _Phase.done || _violationEnded || _stamping) return;
     _displayTicker?.cancel();
+    _driveSqueeze(0);
+    // A real finish gets the roast battle's end beat: TIME! slams in for
+    // 1.4s, then the done screen. A no-contest goes straight there.
+    final stamp = !noContest && _phase == _Phase.performing;
     if (mounted) {
-      setState(() {
-        _noContest = noContest;
-        _phase = _Phase.done;
-      });
+      if (stamp) {
+        HapticFeedback.heavyImpact();
+        setState(() {
+          _stamping = true;
+          _flashPrompt = null;
+        });
+        Future<void>.delayed(const Duration(milliseconds: 1400), () {
+          if (mounted) {
+            setState(() {
+              _stamping = false;
+              _phase = _Phase.done;
+            });
+          }
+        });
+      } else {
+        setState(() {
+          _noContest = noContest;
+          _phase = _Phase.done;
+        });
+      }
     }
     _video.muteLocalAudio(true);
     unawaited(_video.leaveChannel());
@@ -379,6 +474,8 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
   @override
   void dispose() {
     _displayTicker?.cancel();
+    _flashTimer?.cancel();
+    _squeeze.dispose();
     _msgSub?.cancel();
     _matchDocSub?.cancel();
     _frameSub?.cancel();
@@ -405,7 +502,7 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
           builder: (c) => NeonDialog(
             title: const Text('Leave the match?'),
             content: const Text(
-              "You're in the middle of an Improv battle. Leaving now ends "
+              "You're in the middle of a Face-Off. Leaving now ends "
               'it for you.',
             ),
             actions: [
@@ -471,7 +568,12 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
       return _centered(
         icon: Icons.theater_comedy,
         title: 'Sets are in!',
-        body: 'The crowd will judge who was funnier.',
+        body: widget.pairing.isPrivate
+            ? 'Private Face-Off - no judges. GG!'
+            : widget.pairing.mode == 'friend'
+            ? "Strangers will judge who was funnier. It won't touch "
+                  'either of your ranks.'
+            : 'The crowd will judge who was funnier.',
         buttonLabel: 'Back to home',
         onButton: _home,
       );
@@ -480,9 +582,9 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
     return _performing(context);
   }
 
-  /// The opening countdown: your own camera, a big number, no prompt yet.
+  /// The opening countdown: your own camera behind the roast battle's dark
+  /// glass box and draining purple ring. No prompt yet, mics muted.
   Widget _countdown(BuildContext context) {
-    final accent = context.palette.accent;
     return Stack(
       children: [
         // Opponent mounted underneath for moderation only (the blind rule).
@@ -491,53 +593,63 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
         ),
         Positioned.fill(child: _video.localVideoView()),
         Positioned.fill(
-          child: Container(color: Colors.black.withValues(alpha: 0.45)),
+          child: Container(color: Colors.black.withValues(alpha: 0.35)),
         ),
         Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'First prompt in',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
+            decoration: BoxDecoration(
+              color: const Color(0xCC0C0812),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: const Color(0x66A99BFF)),
+              boxShadow: const [
+                BoxShadow(color: Color(0x596D4AFF), blurRadius: 40),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _faceOffChip('FACE-OFF'),
+                const SizedBox(height: 14),
+                WarmupRing(
+                  seconds: _secondsRemaining,
+                  total: _kCountdownSeconds,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '$_secondsRemaining',
-                style: TextStyle(
-                  color: accent,
-                  fontSize: 96,
-                  fontWeight: FontWeight.w800,
-                  height: 1,
+                const SizedBox(height: 12),
+                Text(
+                  'First prompt coming up',
+                  style: TextStyle(
+                    fontFamily: context.palette.display,
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontVariations: const [FontVariation('wght', 800)],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: Text(
-                  '$_roundCount prompts, $_turnLength seconds each. '
-                  "You won't see or hear your opponent - "
-                  'just riff on the prompt.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 15),
-                ),
-              ),
-            ],
+                if (_oppName != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'vs $_oppName',
+                    style: const TextStyle(color: kSoftText, fontSize: 14),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ],
     );
   }
 
+  /// The roast battle's HUD with Face-Off contents: the same plate in the
+  /// top-left (who's on, the clock, PROMPT n/N), the prompt as the big card
+  /// under it, your own camera full screen (you never see them).
   Widget _performing(BuildContext context) {
-    final accent = context.palette.accent;
     final prompt = (_promptIndex >= 0 && _promptIndex < _prompts.length)
         ? _prompts[_promptIndex]
         : '';
+    final top = MediaQuery.of(context).padding.top + 8;
+    final squeeze = _clockMs > 0 && _clockMs <= 3000;
+    final opp = _oppName ?? 'them';
     return Stack(
       children: [
         // The opponent's video is mounted UNDERNEATH (for moderation only -
@@ -547,80 +659,115 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen> {
           child: _video.remoteVideoView() ?? const SizedBox.shrink(),
         ),
         Positioned.fill(child: _video.localVideoView()),
-        // Big, unmissable timer, top-right.
-        Positioned(top: 14, right: 14, child: _timerChip(accent)),
-        // Status + the shared prompt, top-left (clear of the timer).
         Positioned(
-          top: 14,
-          left: 14,
-          right: 100,
+          left: 8,
+          right: 8,
+          top: top,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: accent,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  "You're on · Round ${_promptIndex + 1} of $_roundCount",
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
+              AnimatedBuilder(
+                animation: _squeeze,
+                builder: (context, _) => TurnPlate(
+                  label: 'FACE-OFF · YOU\'RE ON',
+                  clockMs: _clockMs,
+                  totalMs: _turnLength * 1000,
+                  round: _promptIndex + 1,
+                  roundCount: _roundCount,
+                  roundWord: 'PROMPT',
+                  mood: TurnMood.mine,
+                  edgeColor: kFaceOffCyan,
+                  // You can't see them, so say they're out there too.
+                  lines: ['vs $opp', '● riffing now'],
+                  squeeze: squeeze,
+                  pulse: _squeeze.value,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              // THE PROMPT IS THE STAR: the biggest words on screen.
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: accent.withValues(alpha: 0.6)),
-                ),
-                child: Text(
-                  prompt,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    height: 1.1,
+                  color: kCard.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: kFaceOffCyan.withValues(alpha: 0.7),
+                    width: 1.5,
                   ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'RIFF ON',
+                      style: TextStyle(
+                        color: kFaceOffCyan,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      prompt,
+                      style: TextStyle(
+                        fontFamily: context.palette.display,
+                        color: Colors.white,
+                        fontSize: 32,
+                        height: 1.1,
+                        fontVariations: const [FontVariation('wght', 800)],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
+        if (_flashPrompt != null && !_stamping)
+          Positioned.fill(
+            child: MicFlash(
+              mine: true,
+              title: 'PROMPT $_flashPrompt',
+              icon: Icons.flash_on_rounded,
+              sub: 'GO · $_turnLength SECONDS',
+            ),
+          ),
+        if (_stamping)
+          Positioned.fill(
+            child: ColoredBox(
+              color: Colors.black.withValues(alpha: 0.35),
+              child: const Center(child: EndStamp(text: 'TIME!')),
+            ),
+          ),
       ],
     );
   }
 
-  Widget _timerChip(Color color) {
+  /// The small cyan "FACE-OFF" signpost chip (activity colour, not a button).
+  Widget _faceOffChip(String label) {
     return Container(
-      width: 76,
-      height: 76,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.6),
-        shape: BoxShape.circle,
-        border: Border.all(color: color, width: 4),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kFaceOffCyan, width: 1.5),
       ),
-      alignment: Alignment.center,
-      child: Text(
-        '$_secondsRemaining',
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 34,
-          height: 1.0,
-          fontWeight: FontWeight.w900,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.flash_on_rounded, size: 15, color: kFaceOffCyan),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ],
       ),
     );
   }

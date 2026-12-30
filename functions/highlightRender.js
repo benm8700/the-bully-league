@@ -1100,7 +1100,7 @@ async function renderMatchHighlight(matchId, {captions = true, blurUids = []} = 
   // Face-Off is a different shape (sequential, not stacked) - see
   // buildImprovFfmpegArgs. Delegated whole rather than branched inline so the
   // composite path below stays untouched.
-  if (snap.data()?.mode === "improv") {
+  if (snap.data()?.mode === "improv" || snap.data()?.format === "improv") {
     return renderImprovHighlight(matchId, matchRef, bucket, {captions, blurUids});
   }
 

@@ -38,6 +38,7 @@ import '../match/matchmaking_screen.dart';
 import '../match/pre_match_screen.dart';
 import '../match/recording_consent_screen.dart';
 import '../friends/challenge_screen.dart';
+import '../battle/battle_chooser_screen.dart';
 import '../practice/solo_practice_screen.dart';
 import '../settings/notification_settings_screen.dart';
 import '../vote/finalize_test_screen.dart';
@@ -864,6 +865,7 @@ class _IncomingChallengeBannerState extends State<_IncomingChallengeBanner>
           context,
           matchId,
           isPrivate: r.data['private'] == true,
+          format: r.data['format'] as String?,
         );
         if (mounted) _load();
       }
@@ -889,6 +891,7 @@ class _IncomingChallengeBannerState extends State<_IncomingChallengeBanner>
         fromUsername: '${challenge['fromUsername']}',
         expiresAtMs: challenge['expiresAtMs'],
         isPrivate: challenge['private'] == true,
+        isFaceOff: challenge['format'] == 'improv',
         busy: _busy,
         onAccept: _accept,
         onOpen: () => ChallengePopup.show(context, challenge),
@@ -969,7 +972,7 @@ class _ActiveMatchBannerState extends State<_ActiveMatchBanner>
             // own performance screen, same branch the matchmaking screen uses.
             // Without this, taking up a Face-Off standing challenge showed the
             // opponent-ammo page.
-            builder: (_) => pairing.mode == 'improv'
+            builder: (_) => pairing.isFaceOff
                 ? ImprovMatchScreen(pairing: pairing)
                 : BioRevealScreen(pairing: pairing),
           ),
@@ -1237,55 +1240,34 @@ class _PlayWatchDoors extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         children: [
-          // ROAST A FRIEND IS THE FRONT DOOR (2026-11-09, developer's call -
-          // CLAUDE.md "Friend Challenges as the Growth Engine"): every friend
-          // battle recruits someone, and it never hits an empty lobby. Ranked
-          // sits under it as the "play for real" step.
+          // ONE BATTLE DOOR (2026-12-29, developer's call): Roast a Friend,
+          // Ranked roast and Ranked Face-Off all live behind it on the Battle
+          // screen, so Home is two big doors - battle or judge. Roast a
+          // Friend is first on that screen (the growth engine).
           HomeActionCard(
-            label: 'ROAST A FRIEND',
-            icon: HomeActionCard.neonIcon(Icons.group, _kPlayPink),
+            label: 'BATTLE',
+            icon: HomeActionCard.neonIcon(Icons.mic, _kPlayPink),
             accent: _kPlayPink,
             accentEnd: _kNeonBlue,
-            subtitle: 'Challenge someone you know',
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const ChallengeScreen())),
-            onInfo: () => showModeInfo(
-              context,
-              title: 'Roast a friend',
-              body:
-                  'Pick someone you know and challenge them by text or '
-                  'username. If they are not on the app yet, your challenge is '
-                  'waiting when they join. No intro video or selfie needed.',
-              highlight:
-                  'Strangers judge it and settle who won. It never touches '
-                  'your rank - want it to count? Play ranked.',
-              accent: _kPlayPink,
+            subtitle: 'Roast a friend, or take on a stranger',
+            footer: const DailyWindowStrip(compact: true, color: _kPlayPink),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    const BattleChooserScreen(startMatch: _startMatch),
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
-          HomeActionCard(
-            label: 'RANKED',
-            icon: HomeActionCard.neonIcon(Icons.mic, _kWatchPurple),
-            accent: _kWatchPurple,
-            accentEnd: _kNeonBlue,
-            subtitle: 'Roast a stranger',
-            // The 2x "power hour" line, condensed, lives inside Play.
-            footer: const DailyWindowStrip(compact: true, color: _kWatchPurple),
-            // Face-Off lives INSIDE Ranked (2026-11-09): while it's switched on
-            // this asks which; while it's off it goes straight to a roast.
-            onTap: () => _chooseRanked(context),
             onInfo: () => showModeInfo(
               context,
-              title: 'Ranked',
+              title: 'Battle',
               body:
-                  "You're matched with a random stranger for a live 1-on-1 roast "
-                  'battle. Take turns, land your best jokes, and the crowd votes '
-                  'on who won. Win to climb the ranks.',
+                  'Roast a friend you know, or get matched with a stranger '
+                  'in a ranked roast battle or a ranked Face-Off. Strangers '
+                  'judge every battle and pick the winner.',
               highlight:
-                  'Coming soon: the Main Stage, a live show for the league\'s '
-                  'top roasters.',
-              accent: _kWatchPurple,
+                  'Ranked battles count toward your rank. Battles with a '
+                  'friend never do.',
+              accent: _kPlayPink,
             ),
           ),
           const SizedBox(height: 18),
@@ -1331,130 +1313,8 @@ class _PlayWatchDoors extends StatelessWidget {
 /// blue (Main Stage uses gold, set in main_stage_card.dart).
 const Color _kPlayPink = Color(0xFFFF2E9A);
 const Color _kFriendGreen = Color(0xFF2EE59D);
-const Color _kWatchPurple = Color(0xFFB64DFF);
 const Color _kNeonBlue = Color(0xFF3D7BFF);
 
-/// RANKED -> roast battle or Face-Off (2026-11-09). Both are crowd-judged
-/// battles against strangers that count toward your title, so they share one
-/// door. The choice only appears while `config/faceOff.enabled` is true; while
-/// it's off (or unreadable) Ranked goes straight into a roast battle with no
-/// extra step. Face-Off is kept off for the beta except for planned tests,
-/// because every extra mode splits a thin pool into two waiting lines.
-Future<void> _chooseRanked(BuildContext context) async {
-  var faceOffOpen = false;
-  try {
-    final snap = await FirebaseFirestore.instance
-        .collection('config')
-        .doc('faceOff')
-        .get();
-    faceOffOpen = snap.data()?['enabled'] == true;
-  } catch (_) {
-    /* treat as off */
-  }
-  if (!context.mounted) return;
-  if (!faceOffOpen) {
-    await _startMatch(context, 'ranked');
-    return;
-  }
-  final mode = await showNeonSheet<String>(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Ranked', style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            _MiniPlay(
-              icon: Icons.mic,
-              label: 'Roast battle',
-              subtitle: 'Take turns roasting each other',
-              iconColor: _kWatchPurple,
-              onTap: () => Navigator.pop(ctx, 'ranked'),
-            ),
-            const SizedBox(height: 10),
-            _MiniPlay(
-              icon: Icons.flash_on,
-              label: 'Face-Off',
-              subtitle: 'Both riff on the same prompt',
-              iconColor: const Color(0xFF19B3A6),
-              onTap: () => Navigator.pop(ctx, 'improv'),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-  if (mode != null && context.mounted) await _startMatch(context, mode);
-}
-
-/// A compact play option - icon, label and an optional one-line subtitle in
-/// an outlined surface card. Used by the Ranked chooser (roast vs Face-Off).
-class _MiniPlay extends StatelessWidget {
-  const _MiniPlay({
-    required this.icon,
-    required this.label,
-    required this.iconColor,
-    required this.onTap,
-    this.subtitle,
-  });
-
-  final IconData icon;
-  final String label;
-  final String? subtitle;
-  final Color iconColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: scheme.surfaceContainer,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: iconColor.withValues(alpha: 0.7)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Icon(icon, color: iconColor, size: 26),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: text.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// "Finish setting up to battle" - shown on Home until the account has the
 /// intro video AND selfie every public battle needs (beta tester,

@@ -109,6 +109,7 @@ async function getMatchesNeedingVotes(auth, data) {
       player1Username: p1.data()?.username ?? "Unknown",
       player2Username: p2.data()?.username ?? "Unknown",
       mode: match.mode ?? "ranked",
+      format: match.format ?? null,
       voteCount: match.voteCount ?? 0,
       msRemaining: msRemaining(match, nowMs),
       // The clip to judge, resolved the SAME way as the Judge feed

@@ -28,9 +28,18 @@ class TurnPlate extends StatelessWidget {
     this.squeeze = false,
     this.pulse = 0,
     this.warnFill = 0,
+    this.roundWord = 'ROUND',
+    this.edgeColor,
   });
 
   static const double height = 74;
+
+  /// The word over the n/N box: "ROUND" (roast battles) or "PROMPT"
+  /// (Face-Off).
+  final String roundWord;
+
+  /// A thin mode-colour edge on the lit plate (Face-Off cyan). Null = none,
+  /// the roast battle's look. The last-3-seconds pulse still wins.
 
   /// "YOU · ON THE MIC", "JUDGETESTB · ON THE MIC", "YOU · LAST WORD"...
   final String label;
@@ -50,6 +59,7 @@ class TurnPlate extends StatelessWidget {
 
   /// While [TurnMood.warning]: how much of the "passing" window is left (1..0).
   final double warnFill;
+  final Color? edgeColor;
 
   static String fmt(int ms) {
     final s = (ms / 1000).ceil().clamp(0, 5999);
@@ -76,7 +86,10 @@ class TurnPlate extends StatelessWidget {
     };
     final edge = squeeze
         ? Colors.white.withValues(alpha: 0.45 + 0.55 * pulse)
-        : (lit ? Colors.transparent : Colors.white.withValues(alpha: 0.14));
+        : (edgeColor ??
+              (lit
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: 0.14)));
     final fill = mood == TurnMood.warning
         ? warnFill
         : (totalMs <= 0 ? 0.0 : clockMs / totalMs);
@@ -91,7 +104,10 @@ class TurnPlate extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: gradient,
         ),
-        border: Border.all(color: edge, width: squeeze ? 2.5 : 1),
+        border: Border.all(
+          color: edge,
+          width: squeeze ? 2.5 : (edgeColor != null ? 1.8 : 1),
+        ),
         boxShadow: [
           if (lit) BoxShadow(color: glow, blurRadius: 22),
           const BoxShadow(
@@ -187,7 +203,12 @@ class TurnPlate extends StatelessWidget {
               ],
             ),
           ),
-          _RoundBox(round: round, roundCount: roundCount, dark: gold),
+          _RoundBox(
+            round: round,
+            roundCount: roundCount,
+            dark: gold,
+            word: roundWord,
+          ),
         ],
       ),
     );
@@ -290,10 +311,12 @@ class _RoundBox extends StatelessWidget {
     required this.round,
     required this.roundCount,
     required this.dark,
+    this.word = 'ROUND',
   });
   final int round;
   final int roundCount;
   final bool dark;
+  final String word;
 
   @override
   Widget build(BuildContext context) {
@@ -305,7 +328,7 @@ class _RoundBox extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            'ROUND',
+            word,
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.7),
               fontSize: 8,
@@ -354,9 +377,21 @@ class _RoundBox extends StatelessWidget {
 /// screen when the mic comes to you, a smaller dark "THEIR MIC" when it
 /// leaves. Shown for ~0.7s by the battle screen.
 class MicFlash extends StatelessWidget {
-  const MicFlash({super.key, required this.mine, this.sub});
+  const MicFlash({
+    super.key,
+    required this.mine,
+    this.sub,
+    this.title,
+    this.icon,
+  });
   final bool mine;
   final String? sub;
+
+  /// Overrides "YOUR MIC" / "THEIR MIC" (Face-Off: "PROMPT 2").
+  final String? title;
+
+  /// Overrides the mic icon (Face-Off: the lightning bolt).
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -411,13 +446,13 @@ class MicFlash extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.mic_rounded,
+                          icon ?? Icons.mic_rounded,
                           color: Colors.white,
                           size: mine ? 34 : 22,
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          mine ? 'YOUR MIC' : 'THEIR MIC',
+                          title ?? (mine ? 'YOUR MIC' : 'THEIR MIC'),
                           style: TextStyle(
                             fontFamily: p.display,
                             color: Colors.white,

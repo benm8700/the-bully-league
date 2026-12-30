@@ -24,7 +24,12 @@ class IncomingChallengeCard extends StatelessWidget {
     this.declineLabel = 'Decline',
     this.onBlock,
     this.isPrivate = false,
+    this.isFaceOff = false,
   });
+
+  /// A Face-Off challenge (same prompts, at the same time) rather than a
+  /// roast battle: shows a FACE-OFF tag and says so in the line below.
+  final bool isFaceOff;
 
   final String fromUsername;
   final Object? expiresAtMs;
@@ -99,6 +104,10 @@ class IncomingChallengeCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (isFaceOff) ...[
+                  const SizedBox(width: 6),
+                  const FaceOffChallengeTag(),
+                ],
                 if (isPrivate) ...[
                   const SizedBox(width: 6),
                   const PrivateChallengeTag(),
@@ -140,7 +149,11 @@ class IncomingChallengeCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              isPrivate
+              isFaceOff
+                  ? (isPrivate
+                        ? 'wants a Face-Off. Private: no recording, no judges.'
+                        : 'wants a Face-Off. Strangers pick the winner.')
+                  : isPrivate
                   ? 'wants to roast you. Private: no recording, no judges.'
                   : 'wants to roast you. Strangers pick the winner.',
               style: TextStyle(
@@ -217,7 +230,11 @@ class IncomingChallengeStrip extends StatelessWidget {
     required this.onOpen,
     this.busy = false,
     this.isPrivate = false,
+    this.isFaceOff = false,
   });
+
+  /// Shows the small FACE-OFF tag beside the countdown.
+  final bool isFaceOff;
 
   final String fromUsername;
   final Object? expiresAtMs;
@@ -290,6 +307,10 @@ class IncomingChallengeStrip extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          if (isFaceOff) ...[
+                            const SizedBox(width: 6),
+                            const FaceOffChallengeTag(),
+                          ],
                           if (isPrivate) ...[
                             const SizedBox(width: 6),
                             const PrivateChallengeTag(),
@@ -496,6 +517,39 @@ class PrivateChallengeTag extends StatelessWidget {
             'PRIVATE',
             style: TextStyle(
               color: _violet,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The small "FACE-OFF" tag on a Face-Off challenge (card and Home strip).
+class FaceOffChallengeTag extends StatelessWidget {
+  const FaceOffChallengeTag({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: kFaceOffCyan.withValues(alpha: 0.12),
+        border: Border.all(color: kFaceOffCyan.withValues(alpha: 0.5)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.flash_on_rounded, size: 11, color: kFaceOffCyan),
+          SizedBox(width: 3),
+          Text(
+            'FACE-OFF',
+            style: TextStyle(
+              color: kFaceOffCyan,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,

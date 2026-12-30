@@ -117,6 +117,7 @@ class MatchPairing {
     this.agoraUid = 0,
     this.origin = 'live',
     this.isPrivate = false,
+    this.format = 'roast',
   });
 
   final String matchId;
@@ -144,6 +145,13 @@ class MatchPairing {
   /// The end screen says so instead of "the crowd judges it now".
   final bool isPrivate;
 
+  /// 'improv' for a friend Face-Off (mode stays 'friend'); 'roast' otherwise.
+  final String format;
+
+  /// Whether this battle runs on the Face-Off screen: a ranked Face-Off
+  /// (mode 'improv') or a friend Face-Off.
+  bool get isFaceOff => mode == 'improv' || format == 'improv';
+
   factory MatchPairing.fromMap(
     Map<String, dynamic> data, {
     String? fallbackMode,
@@ -159,6 +167,7 @@ class MatchPairing {
       agoraUid: (data['agoraUid'] as num?)?.toInt() ?? 0,
       origin: data['origin'] as String? ?? 'live',
       isPrivate: data['private'] == true,
+      format: data['format'] == 'improv' ? 'improv' : 'roast',
     );
   }
 }
