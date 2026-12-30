@@ -26,7 +26,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "The Bully League",
   description:
-    "Get randomly matched 1-on-1 with a stranger for a live, timed roast battle. The crowd votes the winner. Climb the ranks. 18+.",
+    "Get randomly matched 1-on-1 with a stranger for a live, timed Roast Battle. The crowd votes the winner. Climb the ranks. 18+.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

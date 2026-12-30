@@ -67,12 +67,12 @@ class PreMatchScreen extends StatefulWidget {
     this.format = 'roast',
   });
 
-  /// 'improv' when this check precedes a friend Face-Off: the Face-Off
-  /// rules are shown first and the battle opens on the Face-Off screen.
+  /// 'improv' when this check precedes a friend Riff Off: the Riff Off
+  /// rules are shown first and the battle opens on the Riff Off screen.
   final String format;
 
-  /// Which rules click-through belongs to this battle. Any Face-Off (ranked
-  /// mode 'improv' or a friend Face-Off) shares the Face-Off rules.
+  /// Which rules click-through belongs to this battle. Any Riff Off (ranked
+  /// mode 'improv' or a friend Riff Off) shares the Riff Off rules.
   String get rulesMode =>
       (mode == 'improv' || format == 'improv') ? 'improv' : mode;
 
@@ -494,12 +494,12 @@ class _PreMatchScreenState extends State<PreMatchScreen> {
           result.data.cast<String, dynamic>(),
           fallbackMode: 'friend',
         );
-        // A friend Face-Off has no bio reveal (you riff a prompt, not the
-        // opponent), so it goes straight to the Face-Off screen, exactly like
-        // a ranked Face-Off pairing.
+        // A friend Riff Off has no bio reveal (you riff a prompt, not the
+        // opponent), so it goes straight to the Riff Off screen, exactly like
+        // a ranked Riff Off pairing.
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-            builder: (_) => pairing.isFaceOff
+            builder: (_) => pairing.isRiffOff
                 ? ImprovMatchScreen(pairing: pairing)
                 : BioRevealScreen(pairing: pairing),
           ),

@@ -365,7 +365,7 @@ class RoastHero extends StatelessWidget {
             children: [
               Text(
                 'The Basement is everyday play - get matched with a random '
-                'opponent for a live, one-on-one roast battle. No bracket, no '
+                'opponent for a live, one-on-one Roast Battle. No bracket, no '
                 'waiting; just you, them, and a crowd to settle it.',
                 style: body,
               ),

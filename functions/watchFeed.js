@@ -214,8 +214,8 @@ async function getWatchFeed(auth, data) {
       player1Username: p1.data()?.username ?? "Unknown",
       player2Username: p2.data()?.username ?? "Unknown",
       mode: c.match.mode ?? "ranked",
-      // "improv" for a friend Face-Off (mode "friend"), so the client plays
-      // and labels it as a Face-Off. Null for everything else.
+      // "improv" for a friend Riff Off (mode "friend"), so the client plays
+      // and labels it as a Riff Off. Null for everything else.
       format: c.match.format ?? null,
       voteCount: c.match.voteCount ?? 0,
       windowEndMs: c.windowEndMs,

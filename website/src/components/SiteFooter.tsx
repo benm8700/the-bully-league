@@ -7,7 +7,7 @@ export function SiteFooter() {
         <div>
           <div className="display text-base">The Bully League</div>
           <p className="mt-1 text-xs text-muted">
-            Live 1-on-1 roast battles. Judged by the crowd. 18+.
+            Live 1-on-1 Roast Battles. Judged by the crowd. 18+.
           </p>
         </div>
         <nav className="flex items-center gap-5 text-xs text-muted">

@@ -63,7 +63,7 @@ async function prepareReviewVideo(matchId, {rebuild = false} = {}) {
   const match = snap.data();
   if (match.private === true) throw new Error("Private battle - it was never recorded.");
   if (match.recording?.purged) throw new Error("This battle's footage was already deleted.");
-  if (match.mode === "improv" || match.format === "improv") throw new Error("Face-Off review videos aren't supported yet.");
+  if (match.mode === "improv" || match.format === "improv") throw new Error("Riff Off review videos aren't supported yet.");
 
   const reportedUid = match.contentViolation?.reportedUserId ?? null;
   const reportedPlayer = reportedUid === match.player1Id ? "top" :

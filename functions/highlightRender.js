@@ -594,17 +594,17 @@ function buildFfmpegArgs(timeline, localDir, outputPath, options = {}) {
 }
 
 /**
- * FACE-OFF (improv) renders are a DIFFERENT shape, and must be.
+ * RIFF OFF (improv) renders are a DIFFERENT shape, and must be.
  *
  * A roast battle is two players taking turns, one muted at a time, so the
  * stacked composite above works - both faces on screen, their lines
- * interleaved. A Face-Off is the opposite: both comedians perform the SAME
+ * interleaved. A Riff Off is the opposite: both comedians perform the SAME
  * prompts SIMULTANEOUSLY and BLIND to each other, so stacking them plays two
  * people talking over each other at once - unwatchable and, worse,
  * unjudgeable. The crowd has to see one whole set, then the other, to decide
  * who was funnier.
  *
- * So a Face-Off clip is SEQUENTIAL: player 1's full set (red gel border),
+ * So a Riff Off clip is SEQUENTIAL: player 1's full set (red gel border),
  * a short black beat, then player 2's full set (blue gel border). The gel
  * colours are the exact ones the vote UI, live tally and judges' table use
  * (House.gelRed / House.gelBlue), so the border tells a judge whose set they
@@ -629,7 +629,7 @@ const IMPROV_BORDER_RATIO = 0.012;
  * Splits a flat recording file list into ONE timeline per performer, each
  * rebased to that performer's own first segment (so every set starts at 0).
  *
- * Pure, like buildTimeline, so the whole Face-Off layout can be exercised
+ * Pure, like buildTimeline, so the whole Riff Off layout can be exercised
  * without ffmpeg or Storage.
  */
 function buildImprovTimelines(files, {audioLeadMsByUid = {}} = {}) {
@@ -687,7 +687,7 @@ function improvSetVideoDurationMs(performer) {
 }
 
 /**
- * Places each performer's caption cues onto the CONCATENATED Face-Off
+ * Places each performer's caption cues onto the CONCATENATED Riff Off
  * timeline. Each performer is transcribed on their own rebased timeline, so
  * their cues are 0-based within their set; this shifts set i by the cumulative
  * duration of the earlier sets plus the black beat between each, so P2's
@@ -716,14 +716,14 @@ function mergeImprovCues(sets, gapSeconds) {
 }
 
 /**
- * Builds the ffmpeg invocation for a sequential Face-Off render: each
+ * Builds the ffmpeg invocation for a sequential Riff Off render: each
  * performer's full set, full-frame, in their gel colour, concatenated with a
  * black beat between.
  *
  * Pure (no fs, no spawn) so the filter graph can be asserted in a unit test -
  * the same discipline the composite builder follows, and it matters more here
  * because there is no roast-style footage to eyeball until a real 2-device
- * Face-Off is recorded.
+ * Riff Off is recorded.
  */
 function buildImprovFfmpegArgs(performers, localDir, outputPath, options = {}) {
   const canvas = options.canvas ?? RENDITIONS.vertical.canvas;
@@ -774,7 +774,7 @@ function buildImprovFfmpegArgs(performers, localDir, outputPath, options = {}) {
     }
     // MARKETING-CONSENT BLUR: if this performer opted to blur, blur their whole
     // (full-frame) set - audio untouched - before the gel border so the border
-    // stays sharp. Face-Off is sequential, so this blurs their SEGMENT in time
+    // stays sharp. Riff Off is sequential, so this blurs their SEGMENT in time
     // rather than a spatial panel; same boxblur strength as the composite.
     let gelSrc = `[ivj${pi}]`;
     if (blurUids.includes(perf.uid)) {
@@ -1097,7 +1097,7 @@ async function renderMatchHighlight(matchId, {captions = true, blurUids = []} = 
     throw new Error("Private battle - never recorded, nothing to render.");
   }
 
-  // Face-Off is a different shape (sequential, not stacked) - see
+  // Riff Off is a different shape (sequential, not stacked) - see
   // buildImprovFfmpegArgs. Delegated whole rather than branched inline so the
   // composite path below stays untouched.
   if (snap.data()?.mode === "improv" || snap.data()?.format === "improv") {
@@ -1455,7 +1455,7 @@ async function renderMatchHighlight(matchId, {captions = true, blurUids = []} = 
 }
 
 /**
- * Renders a Face-Off (improv) match into one sequential vertical clip: each
+ * Renders a Riff Off (improv) match into one sequential vertical clip: each
  * performer's full set, full-frame, in their gel colour, back to back.
  *
  * Two stages, like the roast path. Stage 1 (captions=false) is the uncaptioned
@@ -1650,7 +1650,7 @@ async function renderImprovHighlight(matchId, matchRef, bucket, {captions = fals
     await matchRef.set({
       highlight: {
         renditions: out,
-        // Marks this as the sequential Face-Off cut, so the client and any
+        // Marks this as the sequential Riff Off cut, so the client and any
         // later tooling know not to treat it as a top/bottom composite.
         layout: "sequential",
         renderedAt: FieldValue.serverTimestamp(),

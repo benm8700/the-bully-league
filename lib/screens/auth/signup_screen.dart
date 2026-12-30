@@ -600,7 +600,7 @@ class _SignupScreenState extends State<SignupScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'The Bully League is live roast battles for adults 18+, '
+                'The Bully League is live Roast Battles for adults 18+, '
                 'with strong language and offensive comedy. If that is not '
                 'for you, no account was made and nothing was saved.'
                 '${android ? '' : ' You can close the app any time.'}',
@@ -657,7 +657,7 @@ class _SignupScreenState extends State<SignupScreen> {
         Text('You must be 18+', style: text.headlineMedium),
         const SizedBox(height: 8),
         Text(
-          'The Bully League is a live one-on-one roast battle with strangers.',
+          'The Bully League is a live one-on-one Roast Battle with strangers.',
           style: text.bodyLarge?.copyWith(color: muted),
         ),
         const SizedBox(height: 24),

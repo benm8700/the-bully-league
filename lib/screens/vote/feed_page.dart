@@ -126,12 +126,12 @@ class _FeedPageState extends State<FeedPage> {
 
   int get _roundCount => widget.match.roundCount.clamp(1, 12);
 
-  /// Face-Off (improv): a blind simultaneous prompt battle. Its clip plays one
+  /// Riff Off (improv): a blind simultaneous prompt battle. Its clip plays one
   /// performer's whole set then the other's (sequential, full-frame, red then
   /// blue gel border), so the tap-top/tap-bottom winner pick and the
   /// pinned-to-half emoji bars don't apply - it gets explicit winner buttons
   /// and a combined emoji panel instead.
-  bool get _isImprov => widget.match.isFaceOff;
+  bool get _isImprov => widget.match.isRiffOff;
 
   /// Can this viewer act on this battle - cast a real vote, or make a private
   /// "call" on a settled battle with a decisive result? If not (already voted,
@@ -391,7 +391,7 @@ class _FeedPageState extends State<FeedPage> {
     );
   }
 
-  /// Face-Off winner pick: select (switchable), never toggle-off - the pick
+  /// Riff Off winner pick: select (switchable), never toggle-off - the pick
   /// comes from an explicit button, so re-tapping the chosen one should keep
   /// it, not clear it.
   void _selectWinner(String playerId) {
@@ -399,7 +399,7 @@ class _FeedPageState extends State<FeedPage> {
     setState(() => _selectedWinner = playerId);
   }
 
-  /// The whole Face-Off vote flow, in one bottom panel over the sequential
+  /// The whole Riff Off vote flow, in one bottom panel over the sequential
   /// clip:
   ///   1. before most of the clip has played: a quiet "watch both sets" hint;
   ///   2. revealed, no winner yet: "Who was funnier?" + a red P1 / blue P2
@@ -558,7 +558,7 @@ class _FeedPageState extends State<FeedPage> {
     );
   }
 
-  /// One of the two Face-Off winner buttons. Filled in that performer's gel
+  /// One of the two Riff Off winner buttons. Filled in that performer's gel
   /// colour when chosen, outlined otherwise - the same red/blue used on the
   /// clip's border, so "the red one" is unambiguous.
   Widget _improvWinnerButton(String playerId, String name, Color gel) {
@@ -600,7 +600,7 @@ class _FeedPageState extends State<FeedPage> {
     );
   }
 
-  /// A compact "Rating for {name}" + four emoji row, for the Face-Off panel.
+  /// A compact "Rating for {name}" + four emoji row, for the Riff Off panel.
   /// Same choices as the stacked-clip emoji bar, laid out inline rather than
   /// pinned to a half of the video.
   Widget _improvEmojiRow(
@@ -741,7 +741,7 @@ class _FeedPageState extends State<FeedPage> {
             ),
             // Tap a roaster's HALF of the clip to pick the overall winner - the
             // selection IS the video box, so nothing covers the faces. Sits
-            // under the buttons below (they win their own taps). FACE-OFF skips
+            // under the buttons below (they win their own taps). RIFF OFF skips
             // this: its clip is SEQUENTIAL (one full-frame set then the other),
             // so there are no top/bottom halves to tap - it uses explicit
             // red/blue winner buttons in the panel below instead.
@@ -769,7 +769,7 @@ class _FeedPageState extends State<FeedPage> {
                 ),
               ),
             // The compact winner-confirm + Submit pill, once a half is picked.
-            // Face-Off uses its own bottom panel (sequential clip, explicit
+            // Riff Off uses its own bottom panel (sequential clip, explicit
             // winner buttons) instead of the tap-the-half flow.
             if (!_isImprov) _voteBox(context),
             if (_isImprov && _canAct && _chosenPlayerId == null)
@@ -1265,7 +1265,7 @@ class _FeedPageState extends State<FeedPage> {
 
   /// A small chip, top-left, naming what kind of battle this is so a judge
   /// knows what they are judging (2026-11-15, developer's call): RANKED
-  /// (purple), ROAST A FRIEND (pink-red), FACE-OFF (teal - a blind simultaneous
+  /// (purple), ROAST A FRIEND (pink-red), RIFF OFF (teal - a blind simultaneous
   /// prompt battle shown one set at a time, not a broken one-person roast).
   Widget _kindBadge(BuildContext context) {
     final mode = widget.match.kind;

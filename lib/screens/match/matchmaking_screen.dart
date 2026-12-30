@@ -132,7 +132,7 @@ class _MatchmakingScreenState extends State<MatchmakingScreen>
       // goes straight to its own performance screen.
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => pairing.isFaceOff
+          builder: (_) => pairing.isRiffOff
               ? ImprovMatchScreen(pairing: pairing)
               : BioRevealScreen(pairing: pairing),
         ),

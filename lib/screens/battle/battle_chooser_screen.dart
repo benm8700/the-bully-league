@@ -10,10 +10,10 @@ import '../friends/challenge_screen.dart';
 /// door, and this is where you pick what kind. Roast a Friend sits first on
 /// purpose - it is the growth engine and never hits an empty lobby.
 ///
-/// Ranked Face-Off only opens while `config/faceOff.enabled` is true; until
+/// Ranked Riff Off only opens while `config/faceOff.enabled` is true; until
 /// then its card is shown greyed with COMING SOON so nobody queues into a line
-/// that is switched off. Friend Face-Offs live on the Roast a Friend screen
-/// (the Roast battle | Face-Off switch) and work either way.
+/// that is switched off. Friend Riff Offs live on the Roast a Friend screen
+/// (the Roast battle | Riff Off switch) and work either way.
 class BattleChooserScreen extends StatefulWidget {
   const BattleChooserScreen({super.key, required this.startMatch});
 
@@ -26,18 +26,20 @@ class BattleChooserScreen extends StatefulWidget {
 }
 
 class _BattleChooserScreenState extends State<BattleChooserScreen> {
-  bool _faceOffOpen = false;
+  bool _riffOffOpen = false;
 
   @override
   void initState() {
     super.initState();
     FirebaseFirestore.instance
         .collection('config')
+        // The live config doc keeps its original id (renaming it would
+        // need a data migration); it is the Riff Off switch.
         .doc('faceOff')
         .get()
         .then((snap) {
           if (mounted) {
-            setState(() => _faceOffOpen = snap.data()?['enabled'] == true);
+            setState(() => _riffOffOpen = snap.data()?['enabled'] == true);
           }
         })
         .catchError((_) {}); // unreadable = closed
@@ -64,7 +66,7 @@ class _BattleChooserScreenState extends State<BattleChooserScreen> {
               title: 'Roast a friend',
               body:
                   'Pick someone you know and challenge them by text or '
-                  'username, to a roast battle or a Face-Off. If they are not '
+                  'username, to a Roast Battle or a Riff Off. If they are not '
                   'on the app yet, your challenge is waiting when they join. '
                   'No intro video or selfie needed.',
               highlight:
@@ -84,7 +86,7 @@ class _BattleChooserScreenState extends State<BattleChooserScreen> {
             onTap: () => widget.startMatch(context, 'ranked'),
             onInfo: () => showModeInfo(
               context,
-              title: 'Ranked roast battle',
+              title: 'Ranked Roast Battle',
               body:
                   "You're matched with a random stranger. Take turns "
                   'roasting, 15 seconds a turn, 3 rounds. The crowd votes on '
@@ -95,29 +97,29 @@ class _BattleChooserScreenState extends State<BattleChooserScreen> {
           ),
           const SizedBox(height: 18),
           HomeActionCard(
-            label: 'RANKED FACE-OFF',
-            icon: HomeActionCard.neonIcon(Icons.flash_on, kFaceOffCyan),
-            accent: kFaceOffCyan,
-            accentEnd: kFaceOffCyan,
+            label: 'RANKED RIFF OFF',
+            icon: HomeActionCard.neonIcon(Icons.flash_on, kRiffOffCyan),
+            accent: kRiffOffCyan,
+            accentEnd: kRiffOffCyan,
             subtitle: 'Same prompts, same time, vs a stranger',
-            enabled: _faceOffOpen,
-            badge: _faceOffOpen ? null : const _ComingSoon(),
-            footer: _faceOffOpen
-                ? const DailyWindowStrip(compact: true, color: kFaceOffCyan)
+            enabled: _riffOffOpen,
+            badge: _riffOffOpen ? null : const _ComingSoon(),
+            footer: _riffOffOpen
+                ? const DailyWindowStrip(compact: true, color: kRiffOffCyan)
                 : null,
             onTap: () => widget.startMatch(context, 'improv'),
             onInfo: () => showModeInfo(
               context,
-              title: 'Ranked Face-Off',
+              title: 'Ranked Riff Off',
               body:
                   'You and a random stranger get the same 3 prompts and riff '
                   'on each one at the same time, 15 seconds each. You can\'t '
                   'see or hear each other. The crowd watches both sets and '
                   'votes on who was funnier.',
               highlight:
-                  'Counts toward your Face-Off rank, separate from your '
+                  'Counts toward your Riff Off rank, separate from your '
                   'roast rank.',
-              accent: kFaceOffCyan,
+              accent: kRiffOffCyan,
             ),
           ),
         ],

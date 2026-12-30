@@ -63,7 +63,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
   /// (typed, text invite, contacts, recent chips). Off by default.
   bool _private = false;
 
-  /// 'roast' (turn-taking roast battle) or 'improv' (Face-Off). Applies to
+  /// 'roast' (turn-taking roast battle) or 'improv' (Riff Off). Applies to
   /// every send from this screen, like "Keep it private".
   String _format = 'roast';
 
@@ -345,7 +345,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
         ? fromUsername
         : 'A friend';
     final body =
-        '$who challenged you to a roast battle on The Bully League! '
+        '$who challenged you to a Roast Battle on The Bully League! '
         'Download and your challenge will be waiting: $_appDownloadUrl';
     // iOS (the real release platform) and Android disagree on how a prefilled
     // body is attached to an sms: link: iOS/iMessage expects it after a `&`
@@ -483,7 +483,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                           ],
                         ),
                         title: '${c['toUsername']} accepted your '
-                            '${c['format'] == 'improv' ? 'Face-Off' : 'challenge'}',
+                            '${c['format'] == 'improv' ? 'Riff Off' : 'challenge'}',
                         subtitle: 'They are ready right now',
                         pillLabel: 'Battle now',
                         onTap: () {
@@ -510,7 +510,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                         fromUsername: '${c['fromUsername']}',
                         expiresAtMs: c['expiresAtMs'],
                         isPrivate: c['private'] == true,
-                        isFaceOff: c['format'] == 'improv',
+                        isRiffOff: c['format'] == 'improv',
                         busy: _busy,
                         onAccept: () =>
                             _respond(c['challengeId'] as String, true),
@@ -551,12 +551,12 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                     ButtonSegment(
                       value: 'roast',
                       icon: Icon(Icons.mic_rounded, size: 18),
-                      label: Text('Roast battle'),
+                      label: Text('Roast Battle'),
                     ),
                     ButtonSegment(
                       value: 'improv',
                       icon: Icon(Icons.flash_on_rounded, size: 18),
-                      label: Text('Face-Off'),
+                      label: Text('Riff Off'),
                     ),
                   ],
                   selected: {_format},
@@ -564,7 +564,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   // The selected half wears that battle's signpost colour.
                   style: SegmentedButton.styleFrom(
                     selectedBackgroundColor: _format == 'improv'
-                        ? kFaceOffCyan
+                        ? kRiffOffCyan
                         : kBrandPink,
                     selectedForegroundColor: _format == 'improv'
                         ? kBgBase
@@ -713,7 +713,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                       leading: const Icon(Icons.hourglass_empty, size: 18),
                       title: Text(
                         'Waiting on ${c['toUsername']}'
-                        '${c['format'] == 'improv' ? ' · Face-Off' : ''}',
+                        '${c['format'] == 'improv' ? ' · Riff Off' : ''}',
                       ),
                       subtitle: ExpiryCountdown(expiresAtMs: c['expiresAtMs']),
                       trailing: TextButton(

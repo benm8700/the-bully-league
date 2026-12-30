@@ -145,12 +145,12 @@ class MatchPairing {
   /// The end screen says so instead of "the crowd judges it now".
   final bool isPrivate;
 
-  /// 'improv' for a friend Face-Off (mode stays 'friend'); 'roast' otherwise.
+  /// 'improv' for a friend Riff Off (mode stays 'friend'); 'roast' otherwise.
   final String format;
 
-  /// Whether this battle runs on the Face-Off screen: a ranked Face-Off
-  /// (mode 'improv') or a friend Face-Off.
-  bool get isFaceOff => mode == 'improv' || format == 'improv';
+  /// Whether this battle runs on the Riff Off screen: a ranked Riff Off
+  /// (mode 'improv') or a friend Riff Off.
+  bool get isRiffOff => mode == 'improv' || format == 'improv';
 
   factory MatchPairing.fromMap(
     Map<String, dynamic> data, {

@@ -517,7 +517,7 @@ class _BattleCard extends StatelessWidget {
     final finalized = match['voteFinalized'] == true;
     final winnerId = match['winnerId'] as String?;
     final rawMode = match['mode'] as String? ?? 'exhibition';
-    // A friend Face-Off is mode 'friend' with format 'improv'.
+    // A friend Riff Off is mode 'friend' with format 'improv'.
     final mode = rawMode;
     final pillKind = (rawMode == 'friend' && match['format'] == 'improv')
         ? 'friendImprov'
@@ -746,13 +746,13 @@ class _BattleCard extends StatelessWidget {
   }
 
   Widget _typePill(BuildContext context, String mode, Color gold, Color pink) {
-    // Categorised by mode so Roast and Face-Off battles are told apart. The
-    // improv mode is branded "Face-Off" everywhere user-facing; teal matches
+    // Categorised by mode so Roast and Riff Off battles are told apart. The
+    // improv mode is branded "Riff Off" everywhere user-facing; teal matches
     // its Home card. (Code id stays "improv".)
     final (String label, Color color) = switch (mode) {
       'tournament' => ('TOURNAMENT', gold),
-      'improv' => ('FACE-OFF', kFaceOffCyan),
-      'friendImprov' => ('FRIEND FACE-OFF', kFaceOffCyan),
+      'improv' => ('RIFF OFF', kRiffOffCyan),
+      'friendImprov' => ('FRIEND RIFF OFF', kRiffOffCyan),
       'friend' => ('FRIEND', const Color(0xFF8E9BFF)),
       _ => ('ROAST', pink),
     };

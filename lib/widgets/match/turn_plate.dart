@@ -35,10 +35,10 @@ class TurnPlate extends StatelessWidget {
   static const double height = 74;
 
   /// The word over the n/N box: "ROUND" (roast battles) or "PROMPT"
-  /// (Face-Off).
+  /// (Riff Off).
   final String roundWord;
 
-  /// A thin mode-colour edge on the lit plate (Face-Off cyan). Null = none,
+  /// A thin mode-colour edge on the lit plate (Riff Off cyan). Null = none,
   /// the roast battle's look. The last-3-seconds pulse still wins.
 
   /// "YOU · ON THE MIC", "JUDGETESTB · ON THE MIC", "YOU · LAST WORD"...
@@ -387,10 +387,10 @@ class MicFlash extends StatelessWidget {
   final bool mine;
   final String? sub;
 
-  /// Overrides "YOUR MIC" / "THEIR MIC" (Face-Off: "PROMPT 2").
+  /// Overrides "YOUR MIC" / "THEIR MIC" (Riff Off: "PROMPT 2").
   final String? title;
 
-  /// Overrides the mic icon (Face-Off: the lightning bolt).
+  /// Overrides the mic icon (Riff Off: the lightning bolt).
   final IconData? icon;
 
   @override

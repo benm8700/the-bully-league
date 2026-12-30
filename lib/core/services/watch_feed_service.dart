@@ -52,19 +52,19 @@ class FeedMatch {
   /// Defaults to the standard 3 when the feed doesn't carry it.
   final int roundCount;
 
-  /// Match mode - "ranked" / "tournament" / "improv" (Face-Off). The vote UI
-  /// branches on it: a Face-Off clip is sequential (one full set then the
+  /// Match mode - "ranked" / "tournament" / "improv" (Riff Off). The vote UI
+  /// branches on it: a Riff Off clip is sequential (one full set then the
   /// other), not a stacked composite, so it gets a different winner-pick flow.
   final String mode;
 
-  /// 'improv' for a friend Face-Off (mode 'friend'); null otherwise.
+  /// 'improv' for a friend Riff Off (mode 'friend'); null otherwise.
   final String? format;
 
-  /// Whether the clip is a Face-Off (ranked or with a friend): sequential
+  /// Whether the clip is a Riff Off (ranked or with a friend): sequential
   /// sets, not a stacked roast.
-  bool get isFaceOff => mode == 'improv' || format == 'improv';
+  bool get isRiffOff => mode == 'improv' || format == 'improv';
 
-  /// The kind used for the badge: 'friendImprov' for a friend Face-Off,
+  /// The kind used for the badge: 'friendImprov' for a friend Riff Off,
   /// otherwise the mode.
   String get kind => (mode == 'friend' && format == 'improv') ? 'friendImprov' : mode;
 

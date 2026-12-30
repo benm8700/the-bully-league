@@ -164,7 +164,7 @@ class _ChallengeDialogState extends State<_ChallengeDialog> {
                   fromUsername: '${widget.challenge['fromUsername']}',
                   expiresAtMs: widget.challenge['expiresAtMs'],
                   isPrivate: widget.challenge['private'] == true,
-                  isFaceOff: widget.challenge['format'] == 'improv',
+                  isRiffOff: widget.challenge['format'] == 'improv',
                   busy: _busy,
                   acceptLabel: 'Accept challenge',
                   declineLabel: 'Not now',

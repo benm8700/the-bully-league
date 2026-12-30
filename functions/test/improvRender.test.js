@@ -1,10 +1,10 @@
 /**
- * Local tests for the FACE-OFF (improv) sequential render
+ * Local tests for the RIFF OFF (improv) sequential render
  * (functions/highlightRender.js). Plain `node test/improvRender.test.js` -
  * no ffmpeg: the filter graph is built purely and asserted here.
  *
  * This matters more than the composite tests, because there is no improv
- * footage to eyeball until a real 2-device Face-Off is recorded, so the
+ * footage to eyeball until a real 2-device Riff Off is recorded, so the
  * graph being WELL FORMED (every consumed label produced, the sets
  * concatenated with a gel border each) is the only pre-footage guarantee.
  */

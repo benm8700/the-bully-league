@@ -32,7 +32,7 @@ class ImprovStationCard extends StatelessWidget {
         icon: const Icon(Icons.help_outline),
         iconSize: 28,
         color: Colors.white,
-        tooltip: 'About Face-Off',
+        tooltip: 'About Riff Off',
         style: IconButton.styleFrom(
           backgroundColor: Colors.black.withValues(alpha: 0.42),
           padding: const EdgeInsets.all(6),
@@ -42,7 +42,7 @@ class ImprovStationCard extends StatelessWidget {
       center: Column(
         mainAxisSize: MainAxisSize.min,
         children: const [
-          HeroTitle('FACE-OFF', color: _teal),
+          HeroTitle('RIFF OFF', color: _teal),
           SizedBox(height: 4),
           HeroSubtitle('SAME PROMPT. FUNNIEST WINS.'),
         ],
@@ -66,7 +66,7 @@ class ImprovStationCard extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (context) => NeonDialog(
-        title: const Text('Face-Off'),
+        title: const Text('Riff Off'),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

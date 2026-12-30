@@ -79,7 +79,7 @@ check("timeline: no lead map behaves exactly as before", () => {
   assert.deepStrictEqual(buildTimeline(files, {}), buildTimeline(files));
 });
 
-check("face-off timeline: same shift applied per performer", () => {
+check("riff off timeline: same shift applied per performer", () => {
   const plain = buildImprovTimelines(files);
   const synced = buildImprovTimelines(files, {audioLeadMsByUid: {"1": 200}});
   const p1 = (r) => r.performers.find((p) => p.uid === "1").segments;

@@ -35,7 +35,7 @@ class RulesScreen extends StatelessWidget {
             title: 'The battle',
             body:
                 "You're randomly paired with a stranger close to your skill "
-                'level for a one-on-one roast battle (or you challenge a '
+                'level for a one-on-one Roast Battle (or you challenge a '
                 'friend - same format). It runs 3 rounds and you take turns: '
                 'each turn is up to 15 seconds. Landed your line? Tap Done, or '
                 'just stop talking and the mic passes to them on its own. '
@@ -151,7 +151,7 @@ class RulesScreen extends StatelessWidget {
               for (final (mode, label) in const [
                 ('ranked', 'Ranked'),
                 ('friend', 'Friend'),
-                ('improv', 'Face-Off'),
+                ('improv', 'Riff Off'),
               ]) ...[
                 if (mode != 'ranked') const SizedBox(width: 8),
                 Expanded(

@@ -1,5 +1,5 @@
 /**
- * Verifies the FACE-OFF (improv) sequential render against REAL footage.
+ * Verifies the RIFF OFF (improv) sequential render against REAL footage.
  *
  * Finds the most recent completed improv match that has a recording, forces a
  * render NOW (renderImprovHighlight, bypassing the 5-min autoRender delay),
@@ -58,7 +58,7 @@ const {renderMatchHighlight} = require("../highlightRender");
     }
     if (!matchId) {
       console.error("No completed improv match WITH A RECORDING found. " +
-        "Play a Face-Off to the verdict first, and give Agora a minute to " +
+        "Play a Riff Off to the verdict first, and give Agora a minute to " +
         "upload the segments.");
       process.exit(2);
     }

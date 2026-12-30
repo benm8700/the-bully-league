@@ -48,7 +48,7 @@ const Color _cleverAccent = Color(0xFF2FD4C6);
 /// GOATs they don't get the goat" (the developer's call, 2026-08-31). The
 /// board and the profile title therefore always agree on who a GOAT is.
 /// Which player board a list is showing.
-enum _Board { ranks, faceOff, fame }
+enum _Board { ranks, riffOff, fame }
 
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({
@@ -57,7 +57,7 @@ class LeaderboardScreen extends StatelessWidget {
     this.initialTab = 0,
   });
 
-  /// Which board to open on (0 RANKS, 1 FACE-OFF, 2 FAME, 3 APPLAUSE). The weekly qualifier
+  /// Which board to open on (0 RANKS, 1 RIFF OFF, 2 FAME, 3 APPLAUSE). The weekly qualifier
   /// race lives in the tournament hub now, not here.
   final int initialTab;
 
@@ -90,12 +90,12 @@ class LeaderboardScreen extends StatelessWidget {
         .orderBy('followerCount', descending: true)
         .limit(kBoardSize);
 
-    // THE FACE-OFF BOARD (2026-12-29): who is best at Face-Off, ranked by
-    // the separate hidden Face-Off rating (improvRating) - only position and
-    // the Face-Off record are shown, never the number, exactly like Ranks.
-    // orderBy leaves out anyone who has never finished a ranked Face-Off.
-    // Friend Face-Offs never move it.
-    final faceOffQuery = FirebaseFirestore.instance
+    // THE RIFF OFF BOARD (2026-12-29): who is best at Riff Off, ranked by
+    // the separate hidden Riff Off rating (improvRating) - only position and
+    // the Riff Off record are shown, never the number, exactly like Ranks.
+    // orderBy leaves out anyone who has never finished a ranked Riff Off.
+    // Friend Riff Offs never move it.
+    final riffOffQuery = FirebaseFirestore.instance
         .collection('users')
         .orderBy('improvRating', descending: true)
         .limit(kBoardSize);
@@ -157,7 +157,7 @@ class LeaderboardScreen extends StatelessWidget {
             labelPadding: const EdgeInsets.symmetric(horizontal: 4),
             tabs: const [
               Tab(text: 'RANKS'),
-              Tab(text: 'FACE-OFF'),
+              Tab(text: 'RIFF OFF'),
               Tab(text: 'FAME'),
               // Working label (developer's pick, 2026-10-01) - still provisional
               // but preferred over "CROWD". Neutral so it covers both 🔥 and 🧠.
@@ -211,8 +211,8 @@ class LeaderboardScreen extends StatelessWidget {
                         ),
                         _buildPlayers(
                           context,
-                          faceOffQuery,
-                          board: _Board.faceOff,
+                          riffOffQuery,
+                          board: _Board.riffOff,
                           topPad: topPad,
                         ),
                         _buildPlayers(
@@ -241,7 +241,7 @@ class LeaderboardScreen extends StatelessWidget {
     required double topPad,
   }) {
     final fame = board == _Board.fame;
-    final faceOff = board == _Board.faceOff;
+    final riffOff = board == _Board.riffOff;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: query.snapshots(),
       builder: (context, snapshot) {
@@ -263,16 +263,16 @@ class LeaderboardScreen extends StatelessWidget {
           return EmptyState(
             icon: fame
                 ? Icons.favorite_border
-                : faceOff
+                : riffOff
                 ? Icons.flash_on_rounded
                 : Icons.leaderboard_outlined,
             title: fame ? 'No fans yet' : 'No one on the board yet',
             message: fame
                 ? 'Get funny in front of a crowd and people will follow '
                       'you. The most-followed comedians show up here.'
-                : faceOff
-                ? 'Play a ranked Face-Off and you could be the first name '
-                      'on the Face-Off board.'
+                : riffOff
+                ? 'Play a ranked Riff Off and you could be the first name '
+                      'on the Riff Off board.'
                 : 'Play a battle and you could be the first name '
                       'on the board.',
           );
@@ -291,7 +291,7 @@ class LeaderboardScreen extends StatelessWidget {
         // fresh 1200 account read #7 on Home but #13 here.
         num? sortKey(Map<String, dynamic> d) => switch (board) {
           _Board.fame => d['followerCount'] as num? ?? 0,
-          _Board.faceOff => d['improvRating'] as num?,
+          _Board.riffOff => d['improvRating'] as num?,
           _Board.ranks => d['rating'] as num?,
         };
         final positions = List<int>.filled(docs.length, 0);
@@ -320,8 +320,8 @@ class LeaderboardScreen extends StatelessWidget {
               uid: docs[index].id,
               position: positions[index],
               username: data['username'] as String? ?? 'Roaster',
-              wins: data[faceOff ? 'improvWins' : 'wins'] as num? ?? 0,
-              losses: data[faceOff ? 'improvLosses' : 'losses'] as num? ?? 0,
+              wins: data[riffOff ? 'improvWins' : 'wins'] as num? ?? 0,
+              losses: data[riffOff ? 'improvLosses' : 'losses'] as num? ?? 0,
               isMe: docs[index].id == me,
               isGoat: board == _Board.ranks && data['rankTitle'] == 'GOAT',
               fameCount: fame

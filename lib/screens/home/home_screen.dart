@@ -246,7 +246,7 @@ class HomeScreen extends StatelessWidget {
                         // only "2X POINTS" + how long until it starts is kept.
                         // TWO FRONT DOORS: PLAY / WATCH (Home redesign,
                         // 2026-10-22). The old Home stacked four mode heroes
-                        // (Basement, Main Stage, Friend, Face-Off) which read as a
+                        // (Basement, Main Stage, Friend, Riff Off) which read as a
                         // confusing wall of categories to a newcomer. The one
                         // decision anyone understands is "make it" vs "watch it", so
                         // that owns the screen: PLAY -> roast a stranger (the
@@ -264,7 +264,7 @@ class HomeScreen extends StatelessWidget {
                         // under "more ways to play". Taps to the hub.
                         // Slim row now (2026-11-09): three big doors above, and a
                         // full card for something still "coming soon" was a lot of
-                        // prime space. Face-Off moved inside Ranked.
+                        // prime space. Riff Off moved inside Ranked.
                         // The compact gold marquee most of the week (2026-11-10):
                         // bulbs, foil title, countdown - without pushing the
                         // XP/rewards rows down. Moves to the top on show day.
@@ -891,7 +891,7 @@ class _IncomingChallengeBannerState extends State<_IncomingChallengeBanner>
         fromUsername: '${challenge['fromUsername']}',
         expiresAtMs: challenge['expiresAtMs'],
         isPrivate: challenge['private'] == true,
-        isFaceOff: challenge['format'] == 'improv',
+        isRiffOff: challenge['format'] == 'improv',
         busy: _busy,
         onAccept: _accept,
         onOpen: () => ChallengePopup.show(context, challenge),
@@ -967,12 +967,12 @@ class _ActiveMatchBannerState extends State<_ActiveMatchBanner>
     Navigator.of(context)
         .push(
           MaterialPageRoute(
-            // Face-Off (improv) has no bio reveal - you riff a prompt, blind to
+            // Riff Off (improv) has no bio reveal - you riff a prompt, blind to
             // the opponent - so a rejoined improv pairing goes straight to its
             // own performance screen, same branch the matchmaking screen uses.
-            // Without this, taking up a Face-Off standing challenge showed the
+            // Without this, taking up a Riff Off standing challenge showed the
             // opponent-ammo page.
-            builder: (_) => pairing.isFaceOff
+            builder: (_) => pairing.isRiffOff
                 ? ImprovMatchScreen(pairing: pairing)
                 : BioRevealScreen(pairing: pairing),
           ),
@@ -984,7 +984,7 @@ class _ActiveMatchBannerState extends State<_ActiveMatchBanner>
 
   /// Human label for a queue mode.
   static String _modeLabel(String mode) => switch (mode) {
-    'improv' => 'Face-Off',
+    'improv' => 'Riff Off',
     'exhibition' => 'Practice',
     _ => 'Ranked',
   };
@@ -1241,7 +1241,7 @@ class _PlayWatchDoors extends StatelessWidget {
       child: Column(
         children: [
           // ONE BATTLE DOOR (2026-12-29, developer's call): Roast a Friend,
-          // Ranked roast and Ranked Face-Off all live behind it on the Battle
+          // Ranked roast and Ranked Riff Off all live behind it on the Battle
           // screen, so Home is two big doors - battle or judge. Roast a
           // Friend is first on that screen (the growth engine).
           HomeActionCard(
@@ -1262,7 +1262,7 @@ class _PlayWatchDoors extends StatelessWidget {
               title: 'Battle',
               body:
                   'Roast a friend you know, or get matched with a stranger '
-                  'in a ranked roast battle or a ranked Face-Off. Strangers '
+                  'in a ranked Roast Battle or a ranked Riff Off. Strangers '
                   'judge every battle and pick the winner.',
               highlight:
                   'Ranked battles count toward your rank. Battles with a '
@@ -1285,7 +1285,7 @@ class _PlayWatchDoors extends StatelessWidget {
               context,
               title: 'Judge',
               body:
-                  'Watch real roast battles and vote for who was funnier. Your '
+                  'Watch real Roast Battles and vote for who was funnier. Your '
                   'votes decide the winners, and you earn points every time you '
                   'judge.',
               highlight: "Top judges earn a spot at the judges' table.",

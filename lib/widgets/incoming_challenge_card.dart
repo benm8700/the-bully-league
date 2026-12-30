@@ -24,12 +24,12 @@ class IncomingChallengeCard extends StatelessWidget {
     this.declineLabel = 'Decline',
     this.onBlock,
     this.isPrivate = false,
-    this.isFaceOff = false,
+    this.isRiffOff = false,
   });
 
-  /// A Face-Off challenge (same prompts, at the same time) rather than a
-  /// roast battle: shows a FACE-OFF tag and says so in the line below.
-  final bool isFaceOff;
+  /// A Riff Off challenge (same prompts, at the same time) rather than a
+  /// roast battle: shows a RIFF OFF tag and says so in the line below.
+  final bool isRiffOff;
 
   final String fromUsername;
   final Object? expiresAtMs;
@@ -104,9 +104,9 @@ class IncomingChallengeCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (isFaceOff) ...[
+                if (isRiffOff) ...[
                   const SizedBox(width: 6),
-                  const FaceOffChallengeTag(),
+                  const RiffOffChallengeTag(),
                 ],
                 if (isPrivate) ...[
                   const SizedBox(width: 6),
@@ -149,10 +149,10 @@ class IncomingChallengeCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              isFaceOff
+              isRiffOff
                   ? (isPrivate
-                        ? 'wants a Face-Off. Private: no recording, no judges.'
-                        : 'wants a Face-Off. Strangers pick the winner.')
+                        ? 'wants a Riff Off. Private: no recording, no judges.'
+                        : 'wants a Riff Off. Strangers pick the winner.')
                   : isPrivate
                   ? 'wants to roast you. Private: no recording, no judges.'
                   : 'wants to roast you. Strangers pick the winner.',
@@ -230,11 +230,11 @@ class IncomingChallengeStrip extends StatelessWidget {
     required this.onOpen,
     this.busy = false,
     this.isPrivate = false,
-    this.isFaceOff = false,
+    this.isRiffOff = false,
   });
 
-  /// Shows the small FACE-OFF tag beside the countdown.
-  final bool isFaceOff;
+  /// Shows the small RIFF OFF tag beside the countdown.
+  final bool isRiffOff;
 
   final String fromUsername;
   final Object? expiresAtMs;
@@ -307,9 +307,9 @@ class IncomingChallengeStrip extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          if (isFaceOff) ...[
+                          if (isRiffOff) ...[
                             const SizedBox(width: 6),
-                            const FaceOffChallengeTag(),
+                            const RiffOffChallengeTag(),
                           ],
                           if (isPrivate) ...[
                             const SizedBox(width: 6),
@@ -528,9 +528,9 @@ class PrivateChallengeTag extends StatelessWidget {
   }
 }
 
-/// The small "FACE-OFF" tag on a Face-Off challenge (card and Home strip).
-class FaceOffChallengeTag extends StatelessWidget {
-  const FaceOffChallengeTag({super.key});
+/// The small "RIFF OFF" tag on a Riff Off challenge (card and Home strip).
+class RiffOffChallengeTag extends StatelessWidget {
+  const RiffOffChallengeTag({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -538,18 +538,18 @@ class FaceOffChallengeTag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        color: kFaceOffCyan.withValues(alpha: 0.12),
-        border: Border.all(color: kFaceOffCyan.withValues(alpha: 0.5)),
+        color: kRiffOffCyan.withValues(alpha: 0.12),
+        border: Border.all(color: kRiffOffCyan.withValues(alpha: 0.5)),
       ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.flash_on_rounded, size: 11, color: kFaceOffCyan),
+          Icon(Icons.flash_on_rounded, size: 11, color: kRiffOffCyan),
           SizedBox(width: 3),
           Text(
-            'FACE-OFF',
+            'RIFF OFF',
             style: TextStyle(
-              color: kFaceOffCyan,
+              color: kRiffOffCyan,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,

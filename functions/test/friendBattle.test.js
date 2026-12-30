@@ -291,7 +291,7 @@ test("a missing challenge is refused", () => {
   assert.ok(cancelProblem(null, ME, NOW));
 });
 
-// --- Face-Off challenges (2026-12-29) ---------------------------------------
+// --- Riff Off challenges (2026-12-29) ---------------------------------------
 
 test("format: missing means roast, improv is accepted, junk is refused", () => {
   assert.strictEqual(parseFormat(undefined), "roast");

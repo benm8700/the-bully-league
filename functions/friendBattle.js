@@ -108,7 +108,7 @@ function parsePrivateFlag(raw) {
 /**
  * What a friend challenge is FOR (2026-12-29): "roast" (the turn-taking roast
  * battle, the default and what every older challenge is) or "improv" (a
- * Face-Off: both riff on the same prompts at once). PURE. Anything missing
+ * Riff Off: both riff on the same prompts at once). PURE. Anything missing
  * or unknown reads as "roast", so every existing client and challenge keeps
  * working; returns null only for a value that is present but invalid.
  */
@@ -173,7 +173,7 @@ function countOutstanding(challenges, nowMs, exceptToUid = null) {
 function challengeAction({mine, theirs, isPrivate, allowMerge, nowMs,
   format = "roast"}) {
   // Also never merged across formats: accepting their roast battle when I
-  // asked for a Face-Off (or the reverse) would start a battle neither of
+  // asked for a Riff Off (or the reverse) would start a battle neither of
   // us asked for.
   if (allowMerge && theirs && isPending(theirs, nowMs) &&
       isPrivateBattle(theirs) === isPrivate &&
@@ -443,7 +443,7 @@ async function challengeFriend(auth, data) {
     await sendToUsers([target.id], {
       category: "match_found",
       title: `${fromSnap.data()?.username ?? "Someone"} challenged you` +
-        (format === "improv" ? " to a Face-Off" : ""),
+        (format === "improv" ? " to a Riff Off" : ""),
       body: isPrivate ?
         "A private battle - no recording, no judges. Open the app." :
         format === "improv" ?
@@ -578,9 +578,9 @@ async function acceptPendingChallenge(db, challengeId, uid) {
   if (!snap.exists) throw new HttpsError("not-found", "Challenge not found.");
   const challenge = snap.data();
   const {getMatchSettings} = require("./matchSettings");
-  // A Face-Off challenge runs on Face-Off timings and gets its prompts
+  // A Riff Off challenge runs on Riff Off timings and gets its prompts
   // picked here, server-side, so both phones show the same set - exactly
-  // like a ranked Face-Off. Still mode "friend": no rating, no points, no
+  // like a ranked Riff Off. Still mode "friend": no rating, no points, no
   // record, same privacy and drop rules as any friend battle.
   let format = formatOf(challenge);
   const settings = await getMatchSettings(format === "improv" ? "improv" : "friend");

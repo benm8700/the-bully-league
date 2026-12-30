@@ -104,7 +104,7 @@ void main() {
   test('battle kind labels', () {
     expect(battleKindLabel('ranked'), 'RANKED');
     expect(battleKindLabel('friend'), 'ROAST A FRIEND');
-    expect(battleKindLabel('improv'), 'FACE-OFF');
+    expect(battleKindLabel('improv'), 'RIFF OFF');
     expect(
       battleKindLabel('tournament', mainStageRound: 'SEMI-FINAL'),
       'MAIN STAGE · SEMI-FINAL',

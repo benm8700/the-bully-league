@@ -389,8 +389,8 @@ String battleKindLabel(String? mode, {String? mainStageRound}) {
   }
   return switch (mode) {
     'friend' => 'ROAST A FRIEND',
-    'improv' => 'FACE-OFF',
-    'friendImprov' => 'FACE-OFF · FRIEND',
+    'improv' => 'RIFF OFF',
+    'friendImprov' => 'RIFF OFF · FRIEND',
     'tournament' => 'MAIN STAGE',
     _ => 'RANKED',
   };
@@ -398,12 +398,12 @@ String battleKindLabel(String? mode, {String? mainStageRound}) {
 
 /// The colour that goes with [battleKindLabel], matching the Home doors
 /// (2026-11-15, developer: Roast a Friend is the pink-red door, Ranked the
-/// purple one). Main Stage is gold; Face-Off teal.
+/// purple one). Main Stage is gold; Riff Off teal.
 Color battleKindColor(String? mode, {bool mainStage = false}) {
   if (mainStage || mode == 'tournament') return const Color(0xFFF4C838);
   return switch (mode) {
     'friend' => const Color(0xFFFF2E9A),
-    'improv' || 'friendImprov' => kFaceOffCyan,
+    'improv' || 'friendImprov' => kRiffOffCyan,
     _ => const Color(0xFFB64DFF),
   };
 }

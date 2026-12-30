@@ -43,7 +43,7 @@ function Hero() {
             Get even.
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-muted lg:mx-0">
-            The Bully League drops you into a live 1-on-1 roast battle with a
+            The Bully League drops you into a live 1-on-1 Roast Battle with a
             total stranger. Grab the mic, hold the floor, and talk while the
             clock&apos;s on you. The crowd votes the winner — and you climb the
             ranks or eat the loss.

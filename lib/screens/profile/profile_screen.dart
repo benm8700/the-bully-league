@@ -694,13 +694,13 @@ class _CareerStats extends StatelessWidget {
     final wins = _int('wins');
     final losses = _int('losses');
     final judged = _int('votesCast');
-    // Face-Off keeps its own record (improvWins/improvLosses); shown beside
-    // the roast record once the player has played a ranked Face-Off.
-    final foWins = _int('improvWins');
-    final foLosses = _int('improvLosses');
-    final hasFaceOff = foWins + foLosses > 0;
+    // Riff Off keeps its own record (improvWins/improvLosses); shown beside
+    // the roast record once the player has played a ranked Riff Off.
+    final riffWins = _int('improvWins');
+    final riffLosses = _int('improvLosses');
+    final hasRiffOff = riffWins + riffLosses > 0;
     // Nothing to show for a brand-new account - a row of zeros is noise.
-    if (wins == 0 && losses == 0 && judged == 0 && !hasFaceOff) {
+    if (wins == 0 && losses == 0 && judged == 0 && !hasRiffOff) {
       return const SizedBox.shrink();
     }
     final decided = wins + losses;
@@ -719,14 +719,14 @@ class _CareerStats extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _cell(context, '$wins–$losses', hasFaceOff ? 'Roast' : 'Record'),
+            _cell(context, '$wins–$losses', hasRiffOff ? 'Roast' : 'Record'),
             _divider(context),
-            if (hasFaceOff) ...[
+            if (hasRiffOff) ...[
               _cell(
                 context,
-                '$foWins–$foLosses',
-                'Face-Off',
-                accent: kFaceOffCyan,
+                '$riffWins–$riffLosses',
+                'Riff Off',
+                accent: kRiffOffCyan,
               ),
               _divider(context),
             ] else ...[

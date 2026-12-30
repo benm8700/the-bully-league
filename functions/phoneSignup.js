@@ -127,7 +127,7 @@ async function finalizePhoneSignup(auth) {
           // The inviter's "Keep it private" choice carries through to the
           // real challenge (and so to the match respondToChallenge makes).
           private: pc.private === true,
-          // And their Roast battle / Face-Off choice.
+          // And their Roast battle / Riff Off choice.
           format: pc.format === "improv" ? "improv" : "roast",
         });
         return true;

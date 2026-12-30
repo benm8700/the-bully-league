@@ -53,7 +53,7 @@ enum _Phase { connecting, countdown, performing, done }
 const int _kCountdownSeconds = 15;
 
 /// Recording starts this many seconds before the countdown ends, not when it
-/// begins. A Face-Off clip plays each performer's WHOLE recording back to
+/// begins. A Riff Off clip plays each performer's WHOLE recording back to
 /// back, so recording the full countdown would open every set with 15s of
 /// silent staring. Starting a little early still absorbs the recorder's
 /// spin-up, so the first words of prompt 1 are never clipped.
@@ -502,7 +502,7 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
           builder: (c) => NeonDialog(
             title: const Text('Leave the match?'),
             content: const Text(
-              "You're in the middle of a Face-Off. Leaving now ends "
+              "You're in the middle of a Riff Off. Leaving now ends "
               'it for you.',
             ),
             actions: [
@@ -569,7 +569,7 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
         icon: Icons.theater_comedy,
         title: 'Sets are in!',
         body: widget.pairing.isPrivate
-            ? 'Private Face-Off - no judges. GG!'
+            ? 'Private Riff Off - no judges. GG!'
             : widget.pairing.mode == 'friend'
             ? "Strangers will judge who was funnier. It won't touch "
                   'either of your ranks.'
@@ -609,7 +609,7 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _faceOffChip('FACE-OFF'),
+                _riffOffChip('RIFF OFF'),
                 const SizedBox(height: 14),
                 WarmupRing(
                   seconds: _secondsRemaining,
@@ -640,7 +640,7 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
     );
   }
 
-  /// The roast battle's HUD with Face-Off contents: the same plate in the
+  /// The roast battle's HUD with Riff Off contents: the same plate in the
   /// top-left (who's on, the clock, PROMPT n/N), the prompt as the big card
   /// under it, your own camera full screen (you never see them).
   Widget _performing(BuildContext context) {
@@ -669,14 +669,14 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
               AnimatedBuilder(
                 animation: _squeeze,
                 builder: (context, _) => TurnPlate(
-                  label: 'FACE-OFF · YOU\'RE ON',
+                  label: 'RIFF OFF · YOU\'RE ON',
                   clockMs: _clockMs,
                   totalMs: _turnLength * 1000,
                   round: _promptIndex + 1,
                   roundCount: _roundCount,
                   roundWord: 'PROMPT',
                   mood: TurnMood.mine,
-                  edgeColor: kFaceOffCyan,
+                  edgeColor: kRiffOffCyan,
                   // You can't see them, so say they're out there too.
                   lines: ['vs $opp', '● riffing now'],
                   squeeze: squeeze,
@@ -691,7 +691,7 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
                   color: kCard.withValues(alpha: 0.9),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: kFaceOffCyan.withValues(alpha: 0.7),
+                    color: kRiffOffCyan.withValues(alpha: 0.7),
                     width: 1.5,
                   ),
                 ),
@@ -701,7 +701,7 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
                     const Text(
                       'RIFF ON',
                       style: TextStyle(
-                        color: kFaceOffCyan,
+                        color: kRiffOffCyan,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 2,
@@ -744,19 +744,19 @@ class _ImprovMatchScreenState extends State<ImprovMatchScreen>
     );
   }
 
-  /// The small cyan "FACE-OFF" signpost chip (activity colour, not a button).
-  Widget _faceOffChip(String label) {
+  /// The small cyan "RIFF OFF" signpost chip (activity colour, not a button).
+  Widget _riffOffChip(String label) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: kFaceOffCyan, width: 1.5),
+        border: Border.all(color: kRiffOffCyan, width: 1.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.flash_on_rounded, size: 15, color: kFaceOffCyan),
+          const Icon(Icons.flash_on_rounded, size: 15, color: kRiffOffCyan),
           const SizedBox(width: 4),
           Text(
             label,

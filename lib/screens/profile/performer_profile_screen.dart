@@ -735,8 +735,8 @@ class _HeroAvatar extends StatelessWidget {
   }
 }
 
-/// "Roast 5–6 · Face-Off 2–1" under the stats card (2026-12-29): the two
-/// skills keep separate records, so a great Face-Off player who is new to
+/// "Roast 5–6 · Riff Off 2–1" under the stats card (2026-12-29): the two
+/// skills keep separate records, so a great Riff Off player who is new to
 /// roasting (or the reverse) reads right. Each half only once it exists;
 /// nothing at all for a player with no ranked battles yet.
 class _RecordsLine extends StatelessWidget {
@@ -748,7 +748,7 @@ class _RecordsLine extends StatelessWidget {
   Widget build(BuildContext context) {
     int n(String k) => (user?[k] as num?)?.toInt() ?? 0;
     final rw = n('wins'), rl = n('losses');
-    final fw = n('improvWins'), fl = n('improvLosses');
+    final riffWins = n('improvWins'), riffLosses = n('improvLosses');
     final spans = <InlineSpan>[];
     void add(String label, int w, int l, Color color) {
       if (w + l == 0) return;
@@ -765,7 +765,7 @@ class _RecordsLine extends StatelessWidget {
     }
 
     add('Roast', rw, rl, kRankedPurple);
-    add('Face-Off', fw, fl, kFaceOffCyan);
+    add('Riff Off', riffWins, riffLosses, kRiffOffCyan);
     if (spans.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),

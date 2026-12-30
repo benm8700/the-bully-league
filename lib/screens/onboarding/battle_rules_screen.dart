@@ -21,7 +21,7 @@ class BattleRulesScreen extends StatefulWidget {
     this.onDone,
   });
 
-  /// 'ranked', 'friend' or 'improv' (any Face-Off, ranked or with a
+  /// 'ranked', 'friend' or 'improv' (any Riff Off, ranked or with a
   /// friend). Anything else falls back to the ranked cards.
   final String mode;
 
@@ -102,9 +102,9 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
 
   // The format is fixed in the app (3 rounds of 15-second turns - see
   // match_screen.dart); keep these words in step with it.
-  // Face-Off: 3 prompts (config/improvPrompts.perMatch) x 15s
+  // Riff Off: 3 prompts (config/improvPrompts.perMatch) x 15s
   // (config/matchSettings perMode.improv). Keep in step if those change.
-  static const _faceOffCards = [
+  static const _riffOffCards = [
     _Card(
       Icons.flash_on_rounded,
       'Same prompt, same time',
@@ -121,7 +121,7 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
       Icons.how_to_vote_outlined,
       'The crowd picks the winner',
       'Strangers watch both sets back to back and vote on who was funnier. '
-          'Ranked Face-Offs count toward your Face-Off rank. Face-Offs with '
+          'Ranked Riff Offs count toward your Riff Off rank. Riff Offs with '
           'a friend do not count toward any rank.',
     ),
   ];
@@ -132,8 +132,8 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
     _Card(
       Icons.mic,
       'Battle',
-      'Roast a friend or a stranger, live on video. '
-          '3 rounds, 15 seconds a turn.',
+      'Take on a friend or a complete stranger in a live Roast Battle, '
+          'or a Riff Off on surprise prompts.',
       accent: kBrandPink,
     ),
     _Card(
@@ -155,7 +155,7 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
 
   List<_Card> get _cards => widget.mode == 'intro'
       ? _introCards
-      : widget.mode == 'improv' ? _faceOffCards : [
+      : widget.mode == 'improv' ? _riffOffCards : [
     const _Card(
       Icons.swap_horiz_rounded,
       'Take turns roasting',
@@ -214,7 +214,7 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
     final last = _page == cards.length - 1;
     final title = switch (widget.mode) {
       'friend' => 'Roast a Friend',
-      'improv' => 'Face-Off',
+      'improv' => 'Riff Off',
       'intro' => 'Welcome',
       _ => 'Ranked',
     };
@@ -249,10 +249,10 @@ class _BattleRulesScreenState extends State<BattleRulesScreen> {
                   card: cards[i],
                   step: i + 1,
                   of: cards.length,
-                  // Each mode's signpost colour (Ranked purple, Face-Off
+                  // Each mode's signpost colour (Ranked purple, Riff Off
                   // cyan); the friend cards keep the brand pink.
                   accent: cards[i].accent ?? switch (widget.mode) {
-                    'improv' => kFaceOffCyan,
+                    'improv' => kRiffOffCyan,
                     'friend' => kBrandPink,
                     _ => kRankedPurple,
                   },

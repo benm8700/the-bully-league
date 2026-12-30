@@ -1171,7 +1171,7 @@ class _MatchScreenState extends State<MatchScreen>
   Future<void> _runHostSequence() async {
     // RECORDING STARTS [_kRecordLeadSeconds] BEFORE THE WARMUP ENDS (developer,
     // 2026-11-09): recording the whole muted 15s staredown made every clip
-    // open on dead air. Same pattern as Face-Off. If the warmup ends early
+    // open on dead air. Same pattern as Riff Off. If the warmup ends early
     // (both skip, or the Skip Warm-Up ability), recording starts on the skip
     // and the engine opens a beat later so the first line isn't lost while
     // cloud recording spins up.
